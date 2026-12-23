@@ -29,6 +29,9 @@ struct IslandView: View {
         .animation(still ? .easeOut(duration: 0.18) : face == .idle || face == .compact || face == .claude ? .spring(duration: 0.42, bounce: 0.14) : .spring(duration: 0.5, bounce: 0.26), value: face)
         .animation(.spring(duration: 0.42, bounce: 0.18), value: model.page)
         .animation(.spring(duration: 0.42, bounce: 0.18), value: model.countdown == nil)
+        .animation(.spring(duration: 0.42, bounce: 0.18), value: model.activity?.page)
+        .animation(.spring(duration: 0.42, bounce: 0.18), value: model.focus == nil)
+        .animation(.spring(duration: 0.42, bounce: 0.18), value: model.stopwatch?.marks.isEmpty)
         .animation(.spring(duration: 0.42, bounce: 0.18), value: model.claudeCount)
         .animation(.easeInOut(duration: 0.5), value: model.color)
     }
@@ -69,7 +72,7 @@ struct IslandView: View {
         return Color(RGB(h: v.h, s: v.s * 0.88, b: min(1, v.b * amount)))
     }
     /// Le minuteur et Claude ont leur couleur ; le reste suit la pochette.
-    private var pageRGB: RGB? { face == .level ? (model.level?.kind == .brightness ? RGB(0.30, 0.22, 0.07) : RGB(0.12, 0.12, 0.14)) : face == .claude ? RGB(0.33, 0.16, 0.11) : face != .open ? nil : model.page == .claude ? RGB(0.33, 0.16, 0.11) : model.page == .timer ? RGB(0.32, 0.17, 0.04) : nil }
+    private var pageRGB: RGB? { face == .level ? (model.level?.kind == .brightness ? RGB(0.30, 0.22, 0.07) : RGB(0.12, 0.12, 0.14)) : face == .claude ? Page.claude.glow : face == .open ? model.page.glow : nil }
     private var dense: Bool { face == .announce || face == .level || face == .notice || face == .message }
 
     // MARK: Le contenu
@@ -81,11 +84,11 @@ struct IslandView: View {
                 Wave(playing: track.playing, color: model.bright)
                     .frame(width: big ? 25 : 17, height: big ? 20 : 13)
                     .position(waveCenter)
-                    .opacity(big || (face == .compact && model.countdown == nil) ? 1 : 0)
+                    .opacity(big || (face == .compact && model.activity == nil) ? 1 : 0)
             }
-            if face == .level, let level = model.level { LevelView(level: level).frame(width: box.width, height: 26).padding(.top, m.bar).transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top))) }
+            if face == .level, let level = model.level { LevelView(level: level, sliding: model.sliding, slide: model.slide).frame(width: box.width, height: 26).padding(.top, m.bar).transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top))) }
             if face == .claude { ClaudeIdle(claudes: model.claudes).frame(height: m.bar).transition(.opacity) }
-            if face == .compact, let timer = model.countdown { compactTimer(timer).transition(.opacity) }
+            if face == .compact, let activity = model.activity { compact(activity).transition(.opacity) }
             if big, let track = model.track {
                 let from = (playing ? 32 : 30) + coverSize.width, width = box.width - (playing ? 72 : 68) - from
                 Names(track: track, width: width)
@@ -97,8 +100,8 @@ struct IslandView: View {
                 HStack(spacing: 0) {
                     Tabs(model: model, shelf: model.shelf)
                     Spacer(minLength: 0)
-                    // Faute de place, le temps restant laisse la sienne à Claude : l'onglet du minuteur reste orange.
-                    if let timer = model.countdown, model.page != .timer, model.claudeCount == 0 { remaining(timer).padding(.trailing, 6).onTapGesture { model.show(.timer) } }
+                    // Faute de place, le temps restant laisse la sienne à Claude : l'onglet des outils garde sa couleur.
+                    if let activity = model.activity, model.page != activity.page, model.page != .tools, model.claudeCount == 0 { remaining(activity).padding(.trailing, 6).onTapGesture { model.show(activity.page) } }
                     Corner(model: model, claudes: model.claudes)
                 }
                 .padding(.horizontal, 13).frame(height: m.bar).transition(.opacity)
@@ -106,7 +109,12 @@ struct IslandView: View {
                     switch model.page {
                     case .music: player
                     case .files: FilesPage(model: model, shelf: model.shelf)
+                    case .tools: ToolsPage(model: model, gauges: model.gauges)
                     case .timer: TimerPage(model: model)
+                    case .stopwatch: StopwatchPage(model: model)
+                    case .batteries: BatteriesPage(gauges: model.gauges)
+                    case .memory: MemoryPage(gauges: model.gauges)
+                    case .focus: FocusPage(model: model)
                     case .claude: ClaudePage(claudes: model.claudes)
                     }
                 }
@@ -146,18 +154,21 @@ struct IslandView: View {
         }.padding(.top, model.track == nil ? 0 : 82).padding(.bottom, model.track == nil ? 14 : 15)
     }
 
-    private func remaining(_ timer: Countdown) -> some View {
-        TimelineView(.periodic(from: .now, by: timer.paused ? 60 : 0.5)) { time in
-            Text(timer.text(at: time.date.timeIntervalSince1970)).font(.system(size: 12.5, weight: .semibold, design: .rounded).monospacedDigit()).foregroundStyle(timerOrange.opacity(timer.paused ? 0.55 : 1)).fixedSize()
+    private func remaining(_ a: IslandModel.Activity) -> some View {
+        TimelineView(.periodic(from: .now, by: a.paused ? 60 : 0.5)) { time in
+            Text(a.text(at: time.date.timeIntervalSince1970)).font(.system(size: 12.5, weight: .semibold, design: .rounded).monospacedDigit()).foregroundStyle(a.page.tone.opacity(a.paused ? 0.55 : 1)).fixedSize()
         }
     }
-    private func compactTimer(_ timer: Countdown) -> some View {
+    private func compact(_ a: IslandModel.Activity) -> some View {
         HStack(spacing: 0) {
             if model.track?.playing != true {
-                TimelineView(.periodic(from: .now, by: timer.paused ? 60 : 1)) { time in Ring(part: timer.fraction(at: time.date.timeIntervalSince1970), width: 3).frame(width: 18, height: 18) }.frame(width: 58)
+                Group {
+                    if a.page == .focus { Image(systemName: "moon.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(a.page.tone) }
+                    else { TimelineView(.periodic(from: .now, by: a.paused ? 60 : 1)) { time in Ring(part: a.part(at: time.date.timeIntervalSince1970), width: 3, color: a.page.tone).frame(width: 18, height: 18) } }
+                }.frame(width: 58)
             }
             Spacer(minLength: 0)
-            remaining(timer).frame(width: 58)
+            remaining(a).frame(width: 58)
         }.frame(height: m.bar)
     }
 
@@ -172,7 +183,7 @@ struct IslandView: View {
         if playing { return CGPoint(x: 18 + coverSize.width / 2, y: m.bar + 10 + 30) }
         switch face {
         case .announce: return CGPoint(x: 16 + coverSize.width / 2, y: m.bar + 10 + 24)
-        case .compact: return CGPoint(x: model.countdown == nil ? 21 : 29, y: m.bar / 2)
+        case .compact: return CGPoint(x: model.activity == nil ? 21 : 29, y: m.bar / 2)
         default: return CGPoint(x: box.width / 2 - m.notch / 2 + 14, y: m.bar / 2)
         }
     }
@@ -191,7 +202,7 @@ struct IslandView: View {
         .shadow(color: .black.opacity(big ? 0.35 : 0), radius: 8, y: 3)
         .scaleEffect(playing && model.track?.playing == false ? 0.92 : 1)
         .animation(.spring(duration: 0.35, bounce: 0.3), value: model.track?.playing)
-        .opacity(big || (face == .compact && (model.countdown == nil || model.track?.playing == true)) ? 1 : 0)
+        .opacity(big || (face == .compact && (model.activity == nil || model.track?.playing == true)) ? 1 : 0)
         .onTapGesture(perform: model.openPlayer)
         .accessibilityLabel("Ouvrir le lecteur")
     }
@@ -361,7 +372,7 @@ struct NoticeView: View {
     let notice: Notice
     let metrics: Metrics
     let width: CGFloat
-    private var tint: Color { notice.kind == .problem ? .orange : notice.kind == .timer ? timerOrange : (notice.level ?? 1) <= 0.2 ? .red : .white }
+    private var tint: Color { notice.kind == .problem ? .orange : notice.kind == .timer ? (notice.symbol == Page.focus.symbol ? Page.focus.tone : timerOrange) : (notice.level ?? 1) <= 0.2 ? .red : .white }
 
     var body: some View {
         if notice.wide {

@@ -6,10 +6,16 @@ L'encoche du Mac, façon Dynamic Island, en Liquid Glass net.
 - **Souris sur l'encoche** : trois onglets à gauche.
   - *Lecture* : le lecteur et quatre raccourcis (note, capture, micro, clair/sombre). Un clic sur la pochette ouvre l'app.
   - *Fichiers* : ce qu'on a posé. Un clic choisit un fichier, le tirer l'emporte ailleurs (copie). Convertir, AirDrop, Finder, Retirer (le fichier, lui, n'est jamais effacé).
-  - *Minuteur* : une règle à faire glisser, de 1 minute à 3 heures, qui retient la dernière durée. Le temps restant est visible à côté de l'encoche, même après un redémarrage de l'app.
+  - *Outils* : un petit menu de cinq icônes. Ce qui tourne se lit dessus, et un nouveau clic sur l'onglet y ramène.
+    - *Minuteur* : une règle à faire glisser, de 1 minute à 3 heures, qui retient la dernière durée.
+    - *Chrono* : centièmes et tours. Il continue même après un redémarrage de l'app.
+    - *Batteries* : le Mac et les appareils Bluetooth connectés qui donnent leur niveau, écouteur par écouteur s'ils diffèrent.
+    - *Mémoire* : la part utilisée, comme dans le Moniteur d'activité, et les trois apps les plus lourdes.
+    - *Concentration* : pendant la durée choisie, aucune notification ne s'affiche ; à la fin, l'encoche dit combien ont attendu et de quelles apps. Elles sont dans le Centre de notifications du Mac. Les alertes avec boutons passent, et le son des notifications n'est pas coupé.
+    - Le temps du minuteur, du chrono ou de la concentration reste visible à côté de l'encoche, dans cet ordre.
 - **Glisser un fichier vers l'encoche** : elle s'ouvre avec deux cases, « Garder ici » et « AirDrop ».
 - **Conversions** : celles de Cyril (`Files.swift`, copie du 23/12/2026). Le résultat va à côté de l'original.
-- **Notifications** : elles s'affichent dans l'encoche à la place du coin de l'écran. Un clic ouvre l'app, laisser la souris dessus la retient. Si plusieurs arrivent ensemble, chacune passe à son tour. Seules les apps autorisées dans Réglages Système › Notifications apparaissent : macOS ne transmet rien des autres. Les alertes avec boutons restent aussi dans leur coin. Demande l'autorisation Accessibilité.
+- **Notifications** : elles s'affichent dans l'encoche à la place du coin de l'écran. Un clic ouvre l'app, laisser la souris dessus la retient. Si plusieurs arrivent ensemble, chacune passe à son tour. Seules les apps autorisées dans Réglages Système › Notifications apparaissent : macOS ne transmet rien des autres. Une notification reçue par un navigateur montre le nom et le logo du site (Snapchat, pas Chrome) : ceux de l'app du même nom si elle est installée, sinon ceux du site, demandés une fois puis gardés dans `Application Support/Aero Notch/logos`. Celles de l'iPhone aussi, avec un petit dessin d'iPhone sur l'icône, si « Autoriser les notifications de l'iPhone » est allumé dans ces mêmes réglages. Les alertes avec boutons restent aussi dans leur coin. Demande l'autorisation Accessibilité.
 - **Note** : ⌘↩ la range dans l'app Notes, Échap annule.
 - **À droite, le bouton Claude** (seulement si un Claude tourne dans un terminal) : combien sont ouverts, lesquels travaillent, leur mémoire et leur énergie, programmes lancés compris. Un clic sur une ligne montre sa fenêtre de Terminal.
 - **Volume et luminosité** : une barre sous l'encoche, à la place de la bulle de macOS. ⌥⇧ règle par quarts de cran. Encoche ouverte, masquée ou sous un jeu en plein écran : les touches retournent à macOS. Demande l'autorisation Accessibilité.
@@ -54,3 +60,7 @@ L'encoche du Mac, façon Dynamic Island, en Liquid Glass net.
 - **Les alertes** (`Vitals.swift`, règles dans `NotchCore/Health.swift`) : un coup d'œil toutes les 20 secondes, le casque toutes les 5.
 - Une minuterie ordinaire de macOS peut avoir du retard : le minuteur en utilise une stricte (`Strict`).
 - Aucune souris simulée sur l'écran.
+
+## Revenir à une ancienne version
+
+Dans `versions/`, un dossier par version gardée : double-clic sur « Revenir à la ….command » pour remettre l'app. `sources.tgz` contient le code de cette version.

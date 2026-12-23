@@ -4,7 +4,7 @@
 #   ./build.sh --install  → version finale : vérifications, installation dans /Applications, lancement
 set -euo pipefail
 cd "$(dirname "$0")"
-APP_NAME="Aero Notch"; BUNDLE_ID="fr.alexismarx.aeronotch"; VERSION="0.6.1"
+APP_NAME="Aero Notch"; BUNDLE_ID="fr.alexismarx.aeronotch"; VERSION="0.7.4"
 IDENTITY="Nuuki Cyril Local Signing"; OUT="build/$APP_NAME.app"
 CONFIG=debug; [ "${1:-}" = "--install" ] && CONFIG=release
 
@@ -20,12 +20,8 @@ cp "$(swift build -c $CONFIG --show-bin-path)/AeroNotch" "$OUT/Contents/MacOS/Ae
 clang -dynamiclib -fobjc-arc -O2 -arch arm64 -mmacosx-version-min=26.0 -framework Foundation Assistant/lecture.m -o "$OUT/Contents/Resources/liblecture.dylib"
 
 if [ -f Tools/make-icon.swift ] && { [ ! -f build/AppIcon.icns ] || [ Tools/make-icon.swift -nt build/AppIcon.icns ]; }; then
-  rm -rf build/AppIcon.iconset; mkdir -p build/AppIcon.iconset
-  swift Tools/make-icon.swift build/icon-1024.png
-  for s in 16 32 128 256 512; do
-    sips -z $s $s build/icon-1024.png --out build/AppIcon.iconset/icon_${s}x${s}.png >/dev/null
-    sips -z $((s*2)) $((s*2)) build/icon-1024.png --out build/AppIcon.iconset/icon_${s}x${s}@2x.png >/dev/null
-  done
+  rm -rf build/AppIcon.iconset
+  swiftc -O Tools/make-icon.swift -o .build/make-icon && .build/make-icon build/AppIcon.iconset
   iconutil -c icns build/AppIcon.iconset -o build/AppIcon.icns
 fi
 [ -f build/AppIcon.icns ] && cp build/AppIcon.icns "$OUT/Contents/Resources/AppIcon.icns"

@@ -10,6 +10,8 @@ struct Level: Equatable {
     var symbol: String
     /// Un casque sans fil : la barre se réchauffe quand ça devient fort.
     var ears = false
+    /// Le dessin de ce casque.
+    var gear: String?
     /// Change à chaque appui au bout de la course : la barre fait un petit rebond.
     var bump = 0
 }
@@ -35,7 +37,7 @@ final class Levels {
 
     func start() {
         // Le volume peut changer sans les touches : la tige des AirPods, le centre de contrôle.
-        sound.onVolume = { [weak self] in guard let self, Self.on, self.free() else { return }; self.show($0) }
+        sound.onVolume = { [weak self] in guard let self, Self.on, self.free(), ProcessInfo.processInfo.systemUptime > self.deaf else { return }; self.show($0) }
         attach()
         if tap == nil { waiting = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.attach() } } }
     }
@@ -57,11 +59,14 @@ final class Levels {
     /// Vrai si la touche est pour nous.
     private func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput { if let tap { CGEvent.tapEnable(tap: tap, enable: true) }; return false }
+        // Un essai ne prend que ses propres touches : celles d'Alexis restent à la vraie app.
+        if dry, event.getIntegerValueField(.eventSourceUnixProcessID) != Int64(getpid()) { return false }
         guard type.rawValue == 14, let press = NSEvent(cgEvent: event), press.subtype.rawValue == 8, let (key, down) = MediaKey.parse(press.data1) else { return false }
         let flags = press.modifierFlags.intersection([.option, .shift, .command, .control])
         // ⌥ seule ouvre les réglages, ⌘ change la recopie d'écran : ça reste à macOS.
         guard Self.on, free(), flags.isEmpty || flags == .shift || flags == [.option, .shift] else { return false }
-        return self.press(key, down: down, fine: flags == [.option, .shift])
+        // Un essai avale toujours ses touches : elles ne doivent jamais atteindre le vrai son.
+        return self.press(key, down: down, fine: flags == [.option, .shift]) || dry
     }
     func press(_ key: MediaKey, down: Bool, fine: Bool) -> Bool {
         if key.isVolume {
@@ -79,6 +84,25 @@ final class Levels {
         }
         return true
     }
+    /// Pendant qu'on glisse, et juste après, le casque répète des valeurs arrondies : on ne les écoute pas.
+    private var deaf = 0.0, ends: Double?
+    /// La barre sous le doigt ou la souris.
+    func slide(_ level: Level, to value: Double) {
+        let value = value < 0.008 ? 0 : value > 0.992 ? 1 : value
+        var level = level
+        level.value = value
+        deaf = ProcessInfo.processInfo.systemUptime + 0.6
+        switch level.kind {
+        case .volume:
+            if dry { dryVolume = value } else { sound.set(value) }
+            level.muted = value < 0.001
+            level.symbol = level.muted ? "speaker.slash.fill" : level.gear ?? "speaker.wave.3.fill"
+        case .brightness: if dry { dryLight = value } else { Light.set(value) }
+        }
+        // Un petit cran sous le doigt, une fois, en arrivant au bout.
+        if value == 0 || value == 1 { if ends != value { ends = value; NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) } } else { ends = nil }
+        onLevel(level)
+    }
     private func dryPress(_ key: MediaKey, _ fine: Bool) {
         let old = dryVolume ?? 0.5, next = key == .mute ? old : stepped(old, up: key == .volumeUp, fine: fine)
         dryVolume = next
@@ -87,7 +111,7 @@ final class Levels {
     private func show(_ v: Sound.Volume, pressed key: MediaKey? = nil) {
         if let key, key != .mute, v.value == v.before { bumps += 1 }
         let silent = v.muted || v.value < 0.001
-        onLevel(Level(kind: .volume, value: v.value, muted: silent, symbol: silent ? "speaker.slash.fill" : v.headphones ?? "speaker.wave.3.fill", ears: v.headphones != nil, bump: bumps))
+        onLevel(Level(kind: .volume, value: v.value, muted: silent, symbol: silent ? "speaker.slash.fill" : v.headphones ?? "speaker.wave.3.fill", ears: v.headphones != nil, gear: v.headphones, bump: bumps))
     }
 }
 

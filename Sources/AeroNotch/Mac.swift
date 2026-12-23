@@ -231,6 +231,28 @@ final class Sound: @unchecked Sendable {
         }
     }
 
+    @MainActor private var goal: Double?, setting = false
+    /// Un volume précis, sous le doigt. Les demandes trop rapprochées se fondent en une seule : un casque sans fil met du temps à répondre.
+    @MainActor func set(_ value: Double) {
+        goal = value
+        guard !setting else { return }
+        setting = true
+        step()
+    }
+    @MainActor private func step() {
+        guard let value = goal else { setting = false; return }
+        goal = nil
+        queue.async { [self] in
+            if var v = Self.volume(followed) {
+                if v.muted, value > 0 { v.muted = false; Self.set(followed, kAudioDevicePropertyMute, UInt32(0)) }
+                v.value = value; silenced = nil
+                Self.set(followed, Self.volumeKey, Float32(value))
+                heard = v
+            }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.step() } }
+        }
+    }
+
     // Le casque
     /// Le volume d'un casque sans fil, et si du son y passe. nil : haut-parleurs, enceinte, ou volume inconnu.
     func headphones(_ done: @escaping @MainActor ((volume: Double, playing: Bool)?) -> Void) {

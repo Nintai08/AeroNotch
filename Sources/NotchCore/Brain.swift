@@ -16,9 +16,13 @@ public enum Face: String, Equatable, Sendable, CaseIterable {
 
 /// Les pages du panneau ouvert.
 public enum Page: String, Equatable, Sendable, CaseIterable {
-    case music, files, timer, claude
+    case music, files, tools, timer, stopwatch, batteries, memory, focus, claude
     /// Les onglets de gauche. Claude a son bouton à droite, et seulement quand il tourne.
-    public static let tabs: [Page] = [.music, .files, .timer]
+    public static let tabs: [Page] = [.music, .files, .tools]
+    /// Ce que contient le petit menu des outils.
+    public static let toolbox: [Page] = [.timer, .stopwatch, .batteries, .memory, .focus]
+    /// L'onglet allumé quand cette page est ouverte.
+    public var tab: Page { Self.toolbox.contains(self) ? .tools : self }
 }
 
 /// Décide quel visage montrer. Aucune horloge ici : l'heure est toujours donnée.
@@ -32,7 +36,7 @@ public struct Brain: Sendable {
     public var hovering = false { didSet { if hovering { hidden = false } } }
     /// Masquée à la demande, jusqu'à ce que la souris repasse sur l'encoche noire.
     public private(set) var hidden = false
-    public mutating func hide() { hovering = false; holding = false; gripping = false; messageUntil = 0; noticeUntil = 0; announceUntil = 0; levelUntil = 0; hidden = true }
+    public mutating func hide() { hovering = false; holding = false; gripping = false; messageUntil = 0; noticeUntil = 0; announceUntil = 0; levelUntil = 0; sliding = false; hidden = true }
     public var writing = false
     /// Un fichier est tenu près de l'encoche.
     public var dropping = false { didSet { if dropping { hidden = false } } }
@@ -41,7 +45,7 @@ public struct Brain: Sendable {
     /// La souris est sur une alerte qui a un bouton : elle reste aussi.
     public var gripping = false
     public mutating func dismissNotice() { noticeUntil = 0; gripping = false }
-    /// Un minuteur existe.
+    /// Un minuteur, un chronomètre ou une concentration tourne.
     public var timing = false
     /// Combien de Claude sont actifs. Le moins important de tous : montré seulement quand il n'y a rien d'autre.
     public var claudes = 0
@@ -63,29 +67,37 @@ public struct Brain: Sendable {
         guard new.playing else { return }
         if new.key != announced || now - lastPlaying > Self.forgetTime {
             announced = new.key
-            announceUntil = now + Self.announceTime
+            announceUntil = max(now, levelUntil) + Self.announceTime
         }
         lastPlaying = now
     }
-    public mutating func notify(now: Double, during: Double = noticeTime) { noticeUntil = now + during }
+    public mutating func notify(now: Double, during: Double = noticeTime) { noticeUntil = max(now, levelUntil) + during }
 
-    /// Un court passage au premier plan, puis ce qui était là revient.
-    public mutating func level(now: Double) { levelUntil = now + Self.levelTime }
-    /// Ouverte, masquée ou sous un jeu, l'encoche laisse les touches à macOS, qui montre alors sa propre bulle.
-    public var acceptsLevels: Bool { !hovering && !writing && !dropping && !covered && !hidden }
+    /// Un court passage au premier plan, puis ce qui était là revient, et retrouve tout le temps qu'il lui restait.
+    public mutating func level(now: Double) {
+        let end = now + Self.levelTime, more = end - max(now, levelUntil)
+        for time in [\Brain.announceUntil, \.noticeUntil, \.messageUntil] where self[keyPath: time] > now { self[keyPath: time] += more }
+        levelUntil = end
+    }
+    /// La barre est tenue à la souris : elle reste tant qu'on ne la lâche pas.
+    public var sliding = false
+    public func leveling(at now: Double) -> Bool { !hidden && !covered && !writing && !dropping && (sliding || now < levelUntil) }
+    public func levelLeft(at now: Double) -> Double { max(0, levelUntil - now) }
+    /// Le son et la lumière passent devant tout, même l'encoche ouverte. Masquée ou sous un jeu, elle les laisse à macOS, qui montre alors sa propre bulle.
+    public var acceptsLevels: Bool { !writing && !dropping && !covered && !hidden }
 
     /// On se sert déjà de l'encoche, ou un jeu la couvre : la notification est laissée à macOS.
     public var acceptsMessages: Bool { !hovering && !writing && !dropping && !covered && !hidden && !gripping }
-    public mutating func message(now: Double) { messageUntil = now + Self.messageTime }
+    public mutating func message(now: Double) { messageUntil = max(now, levelUntil) + Self.messageTime }
     public mutating func dismissMessage() { messageUntil = 0; holding = false }
 
     public func face(at now: Double) -> Face {
         if writing { return .note }
         if covered { return .idle }
         if dropping { return .drop }
+        if leveling(at: now) { return .level }
         if hovering { return .open }
         if hidden { return .idle }
-        if now < levelUntil { return .level }
         if gripping { return .notice }
         if holding || now < messageUntil { return .message }
         if now < noticeUntil { return .notice }
@@ -114,6 +126,9 @@ public struct Metrics: Equatable, Sendable {
         public var music, timer, files, wideNotice: Bool
         /// L'alerte a un bouton : il lui faut de la place.
         public var button = false
+        /// Un temps s'affiche à côté de l'encoche.
+        public var activity = false
+        public var laps = false, focus = false
         /// Combien de Claude tournent.
         public var claudes: Int
         public var page: Page
@@ -130,7 +145,7 @@ public struct Metrics: Equatable, Sendable {
         case .idle: return Box(width: notch, height: bar, radius: 10)
         case .claude: return Box(width: notch + 2 * 38, height: bar + 2, radius: 14)
         case .level: return Box(width: notch + 2 * 62, height: bar + 31, radius: 21)
-        case .compact: return Box(width: notch + 2 * (c.timer ? 58 : 40), height: bar + 2, radius: 14)
+        case .compact: return Box(width: notch + 2 * (c.activity ? 58 : 40), height: bar + 2, radius: 14)
         case .notice: return c.wideNotice ? Box(width: c.button ? 388 : 330, height: bar + 62, radius: 28) : Box(width: notch + 2 * 92, height: bar + 2, radius: 14)
         case .announce: return Box(width: 372, height: bar + 72, radius: 30)
         case .message: return Box(width: 392, height: bar + 84, radius: 32)
@@ -141,6 +156,11 @@ public struct Metrics: Equatable, Sendable {
             case .music: return Box(width: Self.openWidth, height: bar + (c.music ? 172 : 92), radius: 34)
             case .files: return Box(width: Self.openWidth, height: bar + (c.files ? 162 : 96), radius: 34)
             case .timer: return Box(width: Self.openWidth, height: bar + (c.timer ? 96 : 138), radius: 34)
+            case .tools: return Box(width: Self.openWidth, height: bar + 86, radius: 34)
+            case .stopwatch: return Box(width: Self.openWidth, height: bar + (c.laps ? 122 : 88), radius: 34)
+            case .batteries: return Box(width: Self.openWidth, height: bar + 116, radius: 34)
+            case .memory: return Box(width: Self.openWidth, height: bar + 128, radius: 34)
+            case .focus: return Box(width: Self.openWidth, height: bar + (c.focus ? 96 : 138), radius: 34)
             // Au-delà de quatre, la liste défile.
             case .claude: return Box(width: Self.openWidth, height: bar + 58 + 46 * Double(min(4, max(1, c.claudes))) + 12, radius: 34)
             }

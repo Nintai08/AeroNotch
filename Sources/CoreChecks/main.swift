@@ -220,8 +220,9 @@ do {
     check("un cran arrondi par l'appareil", stepped(0.5624, up: true) == 0.625 && stepped(0.5626, up: false) == 0.5)
     check("touches", MediaKey.parse(0x00000A00)?.key == .volumeUp && MediaKey.parse(0x00030B00).map { $0.key == .brightnessDown && !$0.down } == true && MediaKey.parse(0x00100A00) == nil)
     var b = Brain(); b.claudes = 1; b.notify(now: 0, during: 9); b.level(now: 1)
-    check("le niveau passe devant, puis s'en va", b.face(at: 1.1) == .level && b.face(at: 3) == .notice && b.face(at: 10) == .claude)
-    b.hovering = true; check("pas quand on s'en sert", !b.acceptsLevels && b.face(at: 1.2) == .open)
+    check("le niveau passe devant, puis s'en va", b.face(at: 1.1) == .level && b.face(at: 10.4) == .notice && b.face(at: 10.6) == .claude)
+    b.hovering = true; check("même l'encoche ouverte", b.acceptsLevels && b.face(at: 1.2) == .level && b.face(at: 3) == .open)
+    b.writing = true; check("mais pas pendant une note", !b.acceptsLevels && b.face(at: 1.2) == .note); b.writing = false
     b.hovering = false; b.covered = true; check("ni sous un jeu", !b.acceptsLevels)
 }
 
@@ -234,6 +235,68 @@ do {
     check("rien ne passe pendant qu'on lit", q.next(now: 9, free: false) == nil && q.next(now: 9, free: true) == "trois" && q.isEmpty)
     q.add("vieille", now: 10); check("trop tard", q.next(now: 60, free: true) == nil && q.isEmpty)
     for i in 0..<12 { q.add("\(i)", now: 100) }; check("pas plus de huit", q.next(now: 100, free: true) == "4")
+}
+
+// Notifications de l'iPhone
+do {
+    let phone = origin(of: "Snapchat, Camille, Tu viens ?, depuis l’iPhone", title: "Camille", subtitle: "", body: "Tu viens ?")
+    check("une notification de l'iPhone", phone == ("Snapchat", true))
+    check("une du Mac", origin(of: "Discord, Camille, Tu viens ?", title: "Camille", subtitle: "", body: "Tu viens ?") == ("Discord", false))
+    check("un texte qui finit par iPhone", origin(of: "Mail, Offre, Écrit depuis l’iPhone", title: "Offre", subtitle: "", body: "Écrit depuis l’iPhone") == ("Mail", false))
+    check("sans titre, et en anglais", origin(of: "Uber, Your ride is here, from iPhone", title: "", subtitle: "", body: "Your ride is here") == ("Uber", true))
+    check("teinte stable", hue(of: "Snapchat") == hue(of: "Snapchat") && hue(of: "Snapchat") != hue(of: "Uber") && (0..<1).contains(hue(of: "été 🎉")))
+}
+
+// Notifications d'un site
+do {
+    func name(_ sub: String, _ body: String = "Salut") -> String? { Site.find(app: "Google Chrome", subtitle: sub, body: body)?.name }
+    check("le site plutôt que Chrome", name("www.snapchat.com") == "Snapchat" && name("play.geforcenow.com") == "GeForce NOW" && name("mail.google.com") == "Gmail")
+    check("un site inconnu", name("actus.exemple.fr") == "Exemple" && name("shop.exemple.co.uk") == "Exemple" && Site(host: "actus.exemple.fr").known == false)
+    check("l'adresse dans le texte", name("", "Salut\nwww.snapchat.com") == "Snapchat")
+    check("pas une adresse", name("Ton colis est arrivé.") == nil && name("192.168.1.1") == nil && name("mac.local") == nil && name("localhost") == nil && name("a b.com") == nil)
+    check("une app ordinaire reste elle-même", Site.find(app: "Mail", subtitle: "www.snapchat.com", body: "") == nil)
+    check("le texte sans l'adresse", Site.clean("Salut\nwww.snapchat.com") == "Salut" && Site.clean("snapchat.com") == "" && Site.clean("Va voir snapchat.com") == "Va voir snapchat.com")
+    let html = #"<link rel="icon" sizes="48x48" href="/f.png"/><link rel=icon type="image/svg+xml" href="/f.svg"><link rel="mask-icon" href="/m.png"><link rel="apple-touch-icon" sizes="57x57" href="/57.png"><link sizes='180x180' rel='apple-touch-icon' href='https://cdn.a.fr/180.png?a=1&amp;b=2'><meta content="Mon Site" property="og:site_name">"#
+    check("le meilleur logo d'abord", Site.logos(in: html, base: URL(string: "https://a.fr/x/")!).map(\.absoluteString) == ["https://cdn.a.fr/180.png?a=1&b=2", "https://a.fr/57.png", "https://a.fr/f.png"])
+    check("le nom du site", Site.title(in: html) == "Mon Site" && Site.title(in: "<p>rien</p>") == nil)
+}
+
+// Le son et la lumière d'abord
+do {
+    let song = Track(title: "Un", artist: "B", playing: true)
+    var b = Brain(); b.level(now: 0); b.receive(song, now: 0.5)
+    check("un morceau attend la fin du réglage", b.face(at: 0.6) == .level && b.face(at: 1.6) == .announce && b.face(at: 5.4) == .announce && b.face(at: 5.6) == .compact)
+    b = Brain(); b.receive(song, now: 0); b.level(now: 1); b.level(now: 2)
+    check("un morceau interrompu garde son temps", b.face(at: 3.4) == .level && b.face(at: 3.6) == .announce && b.face(at: 6.4) == .announce && b.face(at: 6.6) == .compact)
+    b = Brain(); b.level(now: 0); b.message(now: 1); b.level(now: 1.2)
+    check("une notification aussi", b.face(at: 2.6) == .level && b.face(at: 2.8) == .message && b.face(at: 8.1) == .message && b.face(at: 8.3) == .idle)
+    b = Brain(); b.level(now: 0); b.sliding = true
+    check("tenue, la barre reste", b.face(at: 60) == .level); b.sliding = false; check("lâchée, elle s'en va", b.face(at: 60) == .idle)
+    b.hide(); b.level(now: 70); check("masquée, elle ne revient pas pour ça", b.face(at: 70.5) == .idle)
+}
+
+// Outils
+do {
+    var s = Stopwatch(now: 100)
+    s.lap(now: 110); s.lap(now: 125.5); s.toggle(now: 130)
+    check("le chronomètre s'arrête", !s.running && s.elapsed(at: 999) == 30)
+    check("les tours, le dernier d'abord", s.laps.map(\.time) == [15.5, 10] && s.laps.map(\.number) == [2, 1])
+    s.toggle(now: 200); check("et repart d'où il était", s.elapsed(at: 205) == 35)
+    s.toggle(now: 205); s.lap(now: 206); check("pas de tour à l'arrêt", s.marks.count == 2)
+    check("centièmes", hundredths(64.27) == ("1:04", ",27") && hundredths(0) == ("0:00", ",00") && hundredths(3599.999) == ("59:59", ",99"))
+    let mac: [String: Any] = ["Type": "InternalBattery", "Name": "InternalBattery-0", "Current Capacity": 39, "Max Capacity": 100, "Is Charging": true, "Is Present": true]
+    let pods: [String: Any] = ["Type": "Accessory Source", "Name": "AirPods Pro #2 - Find My", "Accessory Category": "Headset", "Current Capacity": 98, "Max Capacity": 100, "Is Charging": false,
+        "Combined Parts": [["Part Identifier": "Left", "Current Capacity": 91, "Max Capacity": 100], ["Part Identifier": "Right", "Current Capacity": 98, "Max Capacity": 100], ["Part Identifier": "Case", "Current Capacity": 12, "Max Capacity": 100]]]
+    let cells = Cell.read([pods, mac])
+    check("le Mac d'abord", cells.map(\.name) == ["MacBook", "AirPods Pro"] && cells[0].charging && cells[0].level == 39)
+    check("l'écouteur le plus vide, pas le boîtier", cells[1].level == 91 && cells[1].symbol == "airpods.pro" && cells[1].parts.count == 3)
+    let list = Data(#"{"SPBluetoothDataType":[{"device_connected":[{"AirPods Pro #2 - Find My":{"device_batteryLevelLeft":"98 %"}},{"Orochi V2":{"device_batteryLevelMain":"60 %","device_minorType":"Mouse"}},{"Sans pile":{}}],"device_not_connected":[{"Logi":{"device_batteryLevelMain":"50 %"}}]}]}"#.utf8)
+    let all = Cell.merge(cells, Cell.read(bluetooth: list))
+    check("chaque appareil une seule fois", all.map(\.name) == ["MacBook", "AirPods Pro", "Orochi V2"] && all[2].symbol == "computermouse.fill" && all[2].level == 60)
+    check("rien de lisible, rien d'affiché", Cell.read([["Type": "Accessory Source"], [:]]).isEmpty && Cell.read(bluetooth: Data()).isEmpty)
+    let ram = Memory(used: 12, total: 16, pressure: 2); check("mémoire", ram.part == 0.75 && ram.word == "Bien remplie" && Memory(used: 1, total: 0, pressure: 1).part == 0)
+    check("ce qui a attendu", heldText([]) == "Aucune notification" && heldText(["Mail"]) == "1 notification : Mail" && heldText(["A", "B", "A"]) == "3 notifications : A, B" && heldText(["A", "B", "C", "D"]) == "4 notifications : A, B, C…")
+    check("un outil allume l'onglet des outils", Page.toolbox.allSatisfy { $0.tab == .tools } && Page.music.tab == .music && Page.claude.tab == .claude)
 }
 
 // Tailles

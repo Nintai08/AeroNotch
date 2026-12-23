@@ -1,9 +1,19 @@
 import AppKit
 import ApplicationServices
+import NotchCore
 
 /// Une notification reçue par macOS.
 struct Message: Equatable, Identifiable {
     let id, app, title, subtitle, body: String
+    /// Elle vient de l'iPhone.
+    var phone = false
+    /// Le site qui l'envoie, si elle passe par un navigateur : c'est lui qu'on montre. L'app reste le navigateur, pour le clic.
+    var site: Site?
+    var from: String { site?.name ?? app }
+    var text: String {
+        let lines = [subtitle, body].map { site == nil ? $0 : Site.clean($0) }
+        return lines.filter { !$0.isEmpty }.joined(separator: "\n")
+    }
 }
 
 /// Lit les bannières de macOS par l'Accessibilité, au moment où elles arrivent, et les écarte de l'écran :
@@ -15,6 +25,9 @@ final class Banners: @unchecked Sendable {
     private var accepting_ = true
     /// Faux quand l'encoche est occupée : la bannière reste alors à macOS.
     var accepting: Bool { get { lock.withLock { accepting_ } } set { lock.withLock { accepting_ = newValue } } }
+    private var quiet_ = false
+    /// Concentration : aucune bannière ne passe, même si l'encoche est occupée. Les alertes à boutons, si.
+    var quiet: Bool { get { lock.withLock { quiet_ } } set { lock.withLock { quiet_ = newValue } } }
     var onMessage: @MainActor (Message) -> Void = { _ in }
 
     private var observer: AXObserver?
@@ -69,7 +82,8 @@ final class Banners: @unchecked Sendable {
     private static func place(_ e: AXUIElement, _ point: CGPoint) { var p = point; if let v = AXValueCreate(.cgPoint, &p) { AXUIElementSetAttributeValue(e, "AXPosition" as CFString, v) } }
 
     private func look() {
-        guard Self.on, let app else { return }
+        let quiet = quiet
+        guard Self.on || quiet, let app else { return }
         let windows = Self.get(app, "AXWindows") as? [AXUIElement] ?? []
         for window in windows {
             var found: [(element: AXUIElement, alert: Bool)] = [], center = false
@@ -85,7 +99,7 @@ final class Banners: @unchecked Sendable {
             walk(window, 0)
             if center { Self.place(window, .zero); continue }
             guard !found.isEmpty else { continue }
-            let taking = accepting
+            let taking = accepting || quiet
             var fresh: [Message] = [], waiting = false
             for (element, _) in found {
                 guard let message = Self.read(element) else { waiting = true; continue }
@@ -95,7 +109,7 @@ final class Banners: @unchecked Sendable {
                 fresh.append(message)
             }
             guard taking, !fresh.isEmpty else { if waiting { continue }; continue }
-            if !Self.keepOriginal, !found.contains(where: \.alert) { Self.place(window, CGPoint(x: 0, y: 5000)) }
+            if quiet || !Self.keepOriginal, !found.contains(where: \.alert) { Self.place(window, CGPoint(x: 0, y: 5000)) }
             DispatchQueue.main.async { MainActor.assumeIsolated { fresh.forEach(self.onMessage) } }
         }
         if windows.isEmpty { elements = [:] }
@@ -116,10 +130,8 @@ final class Banners: @unchecked Sendable {
         let title = texts["title"] ?? "", body = texts["body"] ?? ""
         guard !(title + body).isEmpty else { return nil }
         if id.isEmpty { id = title + "|" + body }
-        // « App, titre, sous-titre, texte »
-        let full = get(banner, "AXDescription") as? String ?? ""
-        let app = full.range(of: ", " + title).map { String(full[..<$0.lowerBound]) } ?? full.components(separatedBy: ", ").first ?? ""
-        return Message(id: id, app: app, title: title, subtitle: texts["subtitle"] ?? "", body: body)
+        let from = origin(of: get(banner, "AXDescription") as? String ?? "", title: title, subtitle: texts["subtitle"] ?? "", body: body)
+        return Message(id: id, app: from.app, title: title, subtitle: texts["subtitle"] ?? "", body: body, phone: from.phone, site: Site.find(app: from.app, subtitle: texts["subtitle"] ?? "", body: body))
     }
 
     /// Comme un clic sur la bannière ; si elle est déjà partie, on ouvre l'app.
@@ -137,13 +149,15 @@ final class Banners: @unchecked Sendable {
 /// Retrouver une app par son nom, tel que macOS l'écrit.
 @MainActor
 enum Apps {
-    private static var found: [String: URL] = [:]
+    private static var found: [String: URL] = [:], searched = Date.distantPast
     static func url(named name: String) -> URL? {
         guard !name.isEmpty else { return nil }
         if let url = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName == name })?.bundleURL { return url }
-        if found.isEmpty {
+        // Une app installée entre-temps se trouve aussi, sans relire les dossiers à chaque fois.
+        if found[name] == nil, Date().timeIntervalSince(searched) > 60 {
+            searched = Date(); found = [:]
             let home = FileManager.default.homeDirectoryForCurrentUser.path
-            for folder in ["/System/Applications", "/System/Applications/Utilities", "/Applications", "/Applications/Utilities", home + "/Applications"] {
+            for folder in ["/System/Applications", "/System/Applications/Utilities", "/Applications", "/Applications/Utilities", home + "/Applications", home + "/Applications/Chrome Apps.localized", home + "/Applications/Edge Apps.localized", home + "/Applications/Brave Browser Apps.localized"] {
                 for file in (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? [] where file.hasSuffix(".app") {
                     let path = folder + "/" + file
                     found[FileManager.default.displayName(atPath: path).replacingOccurrences(of: ".app", with: "")] = URL(fileURLWithPath: path)

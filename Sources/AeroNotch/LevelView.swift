@@ -4,6 +4,9 @@ import NotchCore
 /// La barre de volume ou de luminosité, sous l'encoche.
 struct LevelView: View {
     let level: Level
+    var sliding = false
+    var slide: (Double?) -> Void = { _ in }
+    @State private var over = false
     @Environment(\.accessibilityReduceMotion) private var still
     private var sun: Bool { level.kind == .brightness }
     private var color: Color {
@@ -27,14 +30,25 @@ struct LevelView: View {
                     Capsule().fill(color).frame(width: width)
                 }
             }
-            .frame(height: 7)
+            .frame(height: sliding ? 11 : over ? 9 : 7)
             // Au bout de la course, un petit rebond dit qu'il n'y a plus rien.
             .phaseAnimator([1.0, 1.035, 1.0], trigger: level.bump) { bar, stretch in bar.scaleEffect(x: still ? 1 : stretch, y: still ? 1 : 2 - stretch, anchor: level.value > 0.5 ? .leading : .trailing) } animation: { _ in .spring(duration: 0.16, bounce: 0.3) }
+            // Toute la hauteur se prend à la souris, pas seulement le trait.
+            .frame(maxHeight: .infinity)
+            .overlay {
+                GeometryReader { space in
+                    Color.clear.contentShape(Rectangle()).onHover { over = $0 }
+                        .gesture(DragGesture(minimumDistance: 0).onChanged { slide(min(1, max(0, $0.location.x / space.size.width))) }.onEnded { _ in slide(nil) })
+                }
+            }
             Text("\(Int((level.value * 100).rounded()))").font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit()).foregroundStyle(.white.opacity(level.muted ? 0.5 : 0.95))
                 .contentTransition(.numericText(value: level.value)).frame(width: 27, alignment: .trailing)
         }
-        .animation(still ? nil : .spring(duration: 0.26, bounce: 0.12), value: level)
+        // Sous le doigt, la barre suit sans traîner.
+        .animation(still ? nil : sliding ? .linear(duration: 0.05) : .spring(duration: 0.26, bounce: 0.12), value: level)
+        .animation(still ? nil : .spring(duration: 0.28, bounce: 0.3), value: sliding).animation(.easeOut(duration: 0.14), value: over)
         .padding(.leading, 15).padding(.trailing, 18)
         .accessibilityElement(children: .ignore).accessibilityLabel("\(sun ? "Luminosité" : level.muted ? "Son coupé" : "Volume") \(Int((level.value * 100).rounded())) %")
+        .accessibilityAdjustableAction { way in slide(min(1, max(0, level.value + (way == .increment ? 0.0625 : -0.0625)))); slide(nil) }
     }
 }

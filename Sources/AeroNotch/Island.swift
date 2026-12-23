@@ -81,8 +81,8 @@ final class Island {
         Spaces.float(panel)
     }
     /// La place occupée par l'encoche à l'écran.
-    private var zone: NSRect {
-        let box = model.box
+    private var zone: NSRect { zone(of: model.box) }
+    private func zone(of box: Metrics.Box) -> NSRect {
         return NSRect(x: panel.frame.midX - box.width / 2, y: panel.frame.maxY - box.height, width: box.width, height: box.height + 2)
     }
 
@@ -96,9 +96,14 @@ final class Island {
         banners.accepting = brain.acceptsMessages
         let face = forced ?? brain.face(at: now)
         if face != model.face {
-            if face == .open { prepareOpen(from: model.face); model.claudes.begin() } else { model.claudes.end() }
+            let old = model.face
+            if face == .level { parked = old == .open }
+            // Une barre passée par-dessus le panneau ouvert le rend tel quel.
+            if face == .open { if !(parked && old == .level) { prepareOpen(from: old) }; model.claudes.begin() } else { model.claudes.end() }
             model.face = face
             onFace(face)
+            // La barre est partie : si la souris attend toujours là, l'encoche peut s'ouvrir.
+            if old == .level, forced == nil { DispatchQueue.main.async { [weak self] in self?.mouse() } }
         }
         panel.ignoresMouseEvents = !(zone.contains(pointer()) && face != .idle)
         wake?.cancel()
@@ -107,10 +112,11 @@ final class Island {
         wake = work
         DispatchQueue.main.asyncAfter(deadline: .now() + next - now + 0.02, execute: work)
     }
+    private var parked = false
     private func prepareOpen(from old: Face) {
         model.shelf.clean()
         // La page la plus utile : ce que l'encoche montrait, ce qui joue, sinon les fichiers posés, sinon le minuteur.
-        if model.page != wanted { model.page = wanted ?? (old == .claude ? .claude : model.track != nil ? .music : !model.shelf.items.isEmpty ? .files : model.countdown != nil ? .timer : .music) }
+        if model.page != wanted { model.page = wanted ?? (old == .claude ? .claude : model.track != nil ? .music : !model.shelf.items.isEmpty ? .files : model.activity?.page ?? .music) }
         wanted = nil
         model.dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         sound.muted { [weak self] in self?.model.muted = $0 }
@@ -135,6 +141,7 @@ final class Island {
     private func nextArrival() {
         guard !line.isEmpty else { lineBusy = false; return }
         lineBusy = true
+        guard !leveling else { return DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.nextArrival() } }
         let notice = line.removeFirst()
         withAnimation(.spring(duration: 0.4, bounce: 0.18)) { notify(notice, during: notice.kind == .problem ? 9 : notice.net != nil ? 8 : 3.8) }
         DispatchQueue.main.asyncAfter(deadline: .now() + (notice.kind == .problem || notice.net != nil ? 5 : 2.4)) { [weak self] in self?.nextArrival() }
@@ -193,6 +200,7 @@ final class Island {
         strip.mouse(point)
         panel.ignoresMouseEvents = !(inside && model.face != .idle)
         guard !brain.dropping else { return }
+        if model.face == .level, forced == nil { return overBar(inside, point) }
         guard inside != (brain.hovering || brain.holding || brain.gripping), !menuShown, forced == nil else { dwell?.cancel(); dwell = nil; return }
         if dwell != nil { if dwellInside == inside { return }; dwell?.cancel() }
         dwellInside = inside
@@ -211,6 +219,29 @@ final class Island {
         }
         dwell = work
         DispatchQueue.main.asyncAfter(deadline: .now() + (inside ? 0.12 : 0.28), execute: work)
+    }
+
+    private var leveling: Bool { brain.leveling(at: Date().timeIntervalSince1970) }
+    /// La souris près de la barre de son ou de lumière : elle peut la glisser. L'encoche attend que la barre s'en aille pour s'ouvrir.
+    private func overBar(_ inside: Bool, _ point: NSPoint) {
+        dwell?.cancel(); dwell = nil
+        if brain.hovering, !zone(of: model.box(.open)).contains(point) { brain.hovering = false; parked = false }
+        // Chaque mouvement dessus lui redonne du temps.
+        let now = Date().timeIntervalSince1970
+        if inside, brain.levelLeft(at: now) < Brain.levelTime - 0.25 { brain.level(now: now); refresh() }
+    }
+    private var hold: Timer?
+    private func slide(_ value: Double?) {
+        guard let level = model.level else { return }
+        brain.sliding = value != nil; model.sliding = value != nil
+        if let value {
+            levels.slide(level, to: value)
+            // Tenue sans bouger, elle reste, et ce qui attend derrière ne perd rien.
+            if hold == nil { hold = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in MainActor.assumeIsolated { guard let self else { return }; self.brain.level(now: Date().timeIntervalSince1970); if NSEvent.pressedMouseButtons == 0, !self.rehearsing { self.slide(nil) } } } }
+        } else {
+            hold?.invalidate(); hold = nil
+            brain.level(now: Date().timeIntervalSince1970); refresh()
+        }
     }
 
     // MARK: Actions
@@ -258,6 +289,20 @@ final class Island {
         model.startTimer = { [weak self] minutes in self?.remember(minutes); self?.setTimer(Countdown(minutes: minutes, now: Date().timeIntervalSince1970)) }
         model.extendTimer = { [weak self] in self?.change { $0.add(minutes: $1, now: $2) }($0) }
         model.toggleTimer = { [weak self] in self?.change { timer, _, now in timer.toggle(now: now) }(0) }
+        model.toggleStopwatch = { [weak self] in
+            let now = Date().timeIntervalSince1970
+            if self?.model.stopwatch == nil { self?.setStopwatch(Stopwatch(now: now)) } else { self?.model.stopwatch.map { var s = $0; s.toggle(now: now); self?.setStopwatch(s) } }
+        }
+        model.lap = { [weak self] in self?.model.stopwatch.map { var s = $0; s.lap(now: Date().timeIntervalSince1970); self?.setStopwatch(s) } }
+        model.resetStopwatch = { [weak self] in self?.setStopwatch(nil) }
+        model.startFocus = { [weak self] minutes in
+            guard let self else { return }
+            self.model.lastFocus = minutes; self.model.held = []
+            if self.keeping { UserDefaults.standard.set(minutes, forKey: "dureeConcentration") }
+            self.setFocus(Countdown(minutes: minutes, now: Date().timeIntervalSince1970))
+        }
+        model.extendFocus = { [weak self] minutes in self?.model.focus.map { var f = $0; f.add(minutes: minutes, now: Date().timeIntervalSince1970); self?.setFocus(f) } }
+        model.stopFocus = { [weak self] in self?.endFocus(rang: false) }
         model.stopTimer = { [weak self] in self?.setTimer(nil) }
         battery.onNotice = { [weak self] notice in
             guard let self else { return }
@@ -274,6 +319,8 @@ final class Island {
             self.brain.level(now: Date().timeIntervalSince1970)
             self.refresh()
         }
+        model.slide = { [weak self] in self?.slide($0) }
+        if let minutes = UserDefaults.standard.object(forKey: "dureeConcentration") as? Double { model.lastFocus = min(180, max(1, minutes)) }
         if let minutes = UserDefaults.standard.object(forKey: "dureeMinuteur") as? Double { model.lastMinutes = min(180, max(1, minutes)) }
         wifi.free = { [weak self] in guard let self else { return false }; return !self.brain.hidden && !self.brain.covered }
         wifi.onArrival = { [weak self] notice, act in self?.alertAction = (notice.id, act); self?.arrive(notice) }
@@ -333,6 +380,8 @@ final class Island {
 
     private var messages = Turns<Message>(), turn: DispatchWorkItem?
     private func received(_ message: Message) {
+        // Concentration : on note seulement de quelle app elle vient. macOS la garde dans son Centre de notifications.
+        if model.focus != nil { withAnimation(.spring(duration: 0.3)) { model.held.append(message.from) }; return }
         messages.add(message, now: Date().timeIntervalSince1970)
         passMessages()
     }
@@ -341,21 +390,41 @@ final class Island {
         turn?.cancel(); turn = nil
         // Masquée ou sous un jeu, elle ne garde rien pour plus tard.
         if brain.hidden || brain.covered { messages.clear() }
-        if let message = messages.next(now: Date().timeIntervalSince1970, free: brain.acceptsMessages && !brain.holding) { show(message) }
+        if let message = messages.next(now: Date().timeIntervalSince1970, free: brain.acceptsMessages && !brain.holding && !leveling) { show(message) }
         guard !messages.isEmpty else { return }
         let work = DispatchWorkItem { [weak self] in self?.passMessages() }
         turn = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
     }
     private func show(_ message: Message) {
-        let icon = Apps.icon(Apps.url(named: message.app))
+        var message = message, icon = Apps.icon(Apps.url(named: message.from))
+        // Un site : l'app du même nom si elle est là, sinon son logo. Une app fabriquée par le navigateur a une icône grisée : elle ne sert qu'en attendant.
+        if let site = message.site, icon == nil || Apps.url(named: message.from)?.path.contains(" Apps.localized/") == true {
+            if let logo = Logos.saved(site) {
+                icon = logo.image
+                if !site.known, let name = logo.name { message.site?.name = name }
+            } else {
+                Task { [weak self] in if await Logos.ask(site) != nil, self?.model.message?.id == message.id { self?.dress(message) } }
+            }
+        }
+        dress(message, icon)
+        brain.message(now: Date().timeIntervalSince1970)
+        refresh()
+    }
+    /// Le logo d'un site nouveau arrive un instant après sa première notification.
+    private func dress(_ message: Message) {
+        guard let site = message.site, let logo = Logos.saved(site) else { return }
+        var message = message
+        if !site.known, let name = logo.name { message.site?.name = name }
+        dress(message, logo.image)
+    }
+    private func dress(_ message: Message, _ icon: NSImage?) {
         withAnimation(.spring(duration: 0.4, bounce: 0.2)) {
             model.message = message
             model.messageIcon = icon
-            model.messageColor = icon.flatMap(Player.color(of:))
+            // Une app de l'iPhone absente du Mac n'a pas d'icône : elle garde une teinte à elle.
+            model.messageColor = icon.flatMap(Player.color(of:)) ?? (message.from.isEmpty ? nil : RGB(h: hue(of: message.from), s: 0.55, b: 0.85))
         }
-        brain.message(now: Date().timeIntervalSince1970)
-        refresh()
     }
 
     // MARK: Minuteur
@@ -363,6 +432,12 @@ final class Island {
     private var alarm: DispatchSourceTimer?
     /// Le dernier minuteur est gardé : l'app peut redémarrer sans le perdre.
     private func resumeTimer() {
+        let now = Date().timeIntervalSince1970
+        func saved<T: Decodable>(_ key: String, _ type: T.Type) -> T? { UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(type, from: $0) } }
+        if forced == nil {
+            if let watch = saved("chronometre", Stopwatch.self) { setStopwatch(watch) }
+            if let focus = saved("concentration", Countdown.self) { setFocus(focus.finished(at: now) ? nil : focus) }
+        }
         guard forced == nil, let data = UserDefaults.standard.data(forKey: "minuteur"), let timer = try? JSONDecoder().decode(Countdown.self, from: data) else { return }
         setTimer(timer.finished(at: Date().timeIntervalSince1970) ? nil : timer)
     }
@@ -380,7 +455,7 @@ final class Island {
     private func setTimer(_ timer: Countdown?) {
         alarm?.cancel(); alarm = nil
         withAnimation(.spring(duration: 0.42, bounce: 0.18)) { model.countdown = timer }
-        brain.timing = timer != nil
+        brain.timing = model.activity != nil
         if forced == nil { UserDefaults.standard.set(timer.flatMap { try? JSONEncoder().encode($0) }, forKey: "minuteur") }
         refresh()
         guard let timer, let end = timer.ends else { return }
@@ -392,6 +467,34 @@ final class Island {
             self.notify(Notice(kind: .timer, symbol: "timer", title: "Minuteur terminé", value: timer.label), during: 10)
         }
         alarm = work
+    }
+    /// Vrai si l'on peut écrire dans les réglages : ni essai, ni visage forcé.
+    private var keeping: Bool { forced == nil && !rehearsing }
+    private func setStopwatch(_ watch: Stopwatch?) {
+        withAnimation(.spring(duration: 0.38, bounce: 0.18)) { model.stopwatch = watch }
+        brain.timing = model.activity != nil
+        if keeping { UserDefaults.standard.set(watch.flatMap { try? JSONEncoder().encode($0) }, forKey: "chronometre") }
+        refresh()
+    }
+
+    private var focusEnd: DispatchSourceTimer?
+    private func setFocus(_ focus: Countdown?) {
+        focusEnd?.cancel(); focusEnd = nil
+        withAnimation(.spring(duration: 0.42, bounce: 0.18)) { model.focus = focus }
+        banners.quiet = focus != nil
+        brain.timing = model.activity != nil
+        if keeping { UserDefaults.standard.set(focus.flatMap { try? JSONEncoder().encode($0) }, forKey: "concentration") }
+        refresh()
+        guard let end = focus?.ends else { return }
+        focusEnd = Strict.timer(at: .now() + max(0, end - Date().timeIntervalSince1970)) { [weak self] in self?.endFocus(rang: true) }
+    }
+    /// À la fin, on dit ce qui a attendu.
+    private func endFocus(rang: Bool) {
+        guard model.focus != nil else { return }
+        let held = model.held
+        setFocus(nil); model.held = []
+        if rang { ring(1) }
+        if rang || !held.isEmpty { notify(Notice(kind: .timer, symbol: Page.focus.symbol, title: "Concentration terminée", value: heldText(held)), during: 8) }
     }
     private func ring(_ times: Int) {
         guard times > 0 else { return }
@@ -466,35 +569,44 @@ final class Island {
         model.shelf.add(files); model.page = page; wanted = page
         if let minutes { setTimer(Countdown(minutes: minutes, now: Date().timeIntervalSince1970)) }
     }
+    /// Des outils en marche et des appareils inventés, pour les photos.
+    func demo(stopwatch: Double?, laps: Bool, focus: Double?, held: [String], cells: [Cell]?) {
+        let now = Date().timeIntervalSince1970
+        if let stopwatch { var s = Stopwatch(now: now - stopwatch); if laps { s.lap(now: now - stopwatch * 0.6); s.lap(now: now - stopwatch * 0.25) }; model.stopwatch = s }
+        if let focus { model.focus = Countdown(minutes: focus, now: now - focus * 20); model.held = held }
+        model.gauges.fake = cells; brain.timing = model.activity != nil
+    }
     func demo(_ message: Message) { received(message) }
     func demo(level: Level) { model.level = level }
     func demoClaudes() { if forced == .open { model.claudes.begin() } }
     private var rehearsal: [DispatchSourceTimer] = [], rehearsing = false
     /// Traverse vite l'encoche (rien ne doit s'ouvrir), s'y pose, ressort un instant, puis s'en va.
-    func rehearse() {
+    /// from : saute ce qui vient avant cet instant (« --parcours 29.7 » : les barres seulement).
+    func rehearse(from: Double = 0) {
         // La vraie souris, le vrai volume et les vraies mesures ne s'en mêlent pas.
         rehearsing = true
         monitors.forEach(NSEvent.removeMonitor); monitors = []
+        setFocus(nil); setStopwatch(nil)
         vitals.stop()
         levels.dry = true; sound.onVolume = { _ in }
         let begin = Date(), middle = NSPoint(x: panel.frame.midX, y: panel.frame.maxY - 10), away = NSPoint(x: panel.frame.midX, y: panel.frame.maxY - 500)
         func say(_ text: String) { print(String(format: "%5.2f s  %@", Date().timeIntervalSince(begin), text)); fflush(stdout) }
         onFace = { [weak self] in say("visage : \($0.rawValue), clics \(self?.panel.ignoresMouseEvents == true ? "traversent" : "reçus")") }
         pointer = { away }
-        for (time, place, text) in [(1.0, middle, "passe sur l’encoche"), (1.06, away, "déjà partie"), (2.0, middle, "se pose sur l’encoche"), (3.4, away, "sort un instant"), (3.5, middle, "revient"), (4.4, away, "s’en va")] {
+        if from == 0 { for (time, place, text) in [(1.0, middle, "passe sur l’encoche"), (1.06, away, "déjà partie"), (2.0, middle, "se pose sur l’encoche"), (3.4, away, "sort un instant"), (3.5, middle, "revient"), (4.4, away, "s’en va")] {
             DispatchQueue.main.asyncAfter(deadline: .now() + time) { [weak self] in say(text); self?.pointer = { place }; self?.mouse() }
-        }
+        } }
         // Un clic interne sur « Note », annulé aussitôt : la vraie souris ne bouge pas.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
+        if from == 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
             guard let self, self.model.track != nil else { return say("pas de musique : clic non essayé") }
             let box = self.model.box, spot = NSPoint(x: self.panel.frame.width / 2 - box.width / 2 + 34, y: self.panel.frame.height - box.height + 38)
             for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
                 if let event = NSEvent.mouseEvent(with: type, location: spot, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: self.panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { self.panel.sendEvent(event) }
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { say("clavier pour la note : \(self.panel.isKeyWindow ? "oui" : "non"), curseur : \(self.panel.firstResponder is NSTextView ? "oui" : "non")"); self.model.cancelNote() }
-        }
+        } }
         // Un fichier tenu près de l'encoche, puis lâché dessus. Le presse-papiers de glisser est rempli par nous.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6.2) { [weak self] in
+        if from == 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 6.2) { [weak self] in
             guard let self else { return }
             let board = NSPasteboard(name: .drag), file = URL(fileURLWithPath: "/System/Library/CoreServices/DefaultDesktop.heic")
             Shelf.saving = false
@@ -506,16 +618,19 @@ final class Island {
                 say("page \(self.model.page.rawValue), \(self.model.shelf.items.count) fichier, formats : \(self.model.shelf.formats.prefix(4).map(\.label).joined(separator: ", "))")
                 self.pointer = { away }; self.mouse()
             }
-        }
+        } }
         // La règle : un vrai glissé de 105 points vers la gauche (dix minutes de plus), puis « Démarrer ». Le minuteur d'Alexis est rendu ensuite.
         let saved = UserDefaults.standard.data(forKey: "minuteur")
         func send(_ type: NSEvent.EventType, _ x: CGFloat, _ fromTop: CGFloat) {
             let spot = NSPoint(x: panel.frame.width / 2 + x, y: panel.frame.height - fromTop)
             if let event = NSEvent.mouseEvent(with: type, location: spot, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { panel.sendEvent(event) }
         }
-        func at(_ time: Double, _ run: @escaping @MainActor () -> Void) { rehearsal.append(Strict.timer(at: .now() + time, run)) }
+        func at(_ time: Double, _ run: @escaping @MainActor () -> Void) { if time >= from { rehearsal.append(Strict.timer(at: .now() + time - from + (from > 0 ? 1 : 0), run)) } }
         at(7.4) { [self] in setTimer(nil); pointer = { middle }; mouse() }
-        at(7.8) { [self] in model.lastMinutes = 15; model.show(.timer) }
+        // De vrais clics dans la fenêtre : l'onglet des outils, puis sa première icône.
+        at(7.65) { [self] in model.lastMinutes = 15; send(.leftMouseDown, -108, 16); send(.leftMouseUp, -108, 16) }
+        at(8.0) { [self] in say("onglet des outils : page \(model.page.rawValue)"); send(.leftMouseDown, -148, 58); send(.leftMouseUp, -148, 58) }
+        at(8.3) { [self] in say("première icône : page \(model.page.rawValue)") }
         at(8.4) { send(.leftMouseDown, 60, 70) }
         for step in 1...21 { at(8.4 + Double(step) * 0.02) { send(.leftMouseDragged, 60 - CGFloat(step) * 5, 70) } }
         for step in 1...5 { at(8.84 + Double(step) * 0.05) { send(.leftMouseDragged, -45, 70) } }
@@ -543,6 +658,15 @@ final class Island {
         // Trois notifications presque ensemble : chacune doit se voir.
         at(19.2) { [self] in for (i, text) in ["un", "deux", "trois"].enumerated() { received(Message(id: "essai\(i)", app: "Essai", title: "Essai", subtitle: "", body: text)) } }
         for t in [19.6, 22.7, 25.8] { at(t) { [self] in say("rafale : \(model.message?.body ?? "rien"), visage \(model.face.rawValue)") } }
+        // La concentration retient les notifications, puis dit combien.
+        at(27.0) { [self] in model.startFocus(25); received(Message(id: "tenue", app: "Essai", title: "Essai", subtitle: "", body: "retenue")); model.toggleStopwatch() }
+        at(27.6) { [self] in
+            say("concentration : \(model.focus?.label ?? "aucune"), \(model.held.count) retenue, affichée : \(model.message?.body == "retenue" ? "OUI" : "non"), activité \(model.activity?.page.rawValue ?? "aucune")")
+            model.lap(); model.toggleStopwatch(); say("chronomètre : \(model.stopwatch.map { "\(hundredths($0.elapsed(at: 0)).main + hundredths($0.elapsed(at: 0)).small), \($0.laps.count) tour" } ?? "aucun")"); model.resetStopwatch()
+            // Il ne reste qu'un dixième de seconde : elle doit finir toute seule.
+            setFocus(Countdown(minutes: 25, now: Date().timeIntervalSince1970 - 1499.9))
+        }
+        at(27.9) { [self] in say("à l'heure dite : concentration \(model.focus == nil ? "terminée" : "BLOQUÉE"), \(model.notice?.title ?? "rien"), \(model.notice?.value ?? "")") }
         at(29.0) { [self] in vitals.listen((0.9, true)); say("son à 90 % : \(model.notice?.title ?? "rien"), visage \(model.face.rawValue)") }
         // De vraies touches, fabriquées, envoyées à macOS : si l'encoche les prend bien, ni le son ni la lumière ne bougent.
         func key(_ key: MediaKey) {
@@ -558,7 +682,19 @@ final class Island {
             say("vrai son \(before.0 == Sound.volume()?.value ? "inchangé" : "CHANGÉ"), vraie lumière \(abs((before.1 ?? 0) - (Light.value ?? 0)) < 0.03 ? "inchangée" : "CHANGÉE")")
         }
         at(32.4) { [self] in say("ensuite : \(model.face.rawValue)") }
-        at(32.6) { [self] in say("fin, clics \(panel.ignoresMouseEvents ? "traversent" : "reçus")"); NSApp.terminate(nil) }
+        // La barre se glisse à la souris sans ouvrir l'encoche, qui attend qu'elle s'en aille.
+        at(32.6) { [self] in _ = levels.press(.volumeUp, down: true, fine: false); pointer = { NSPoint(x: middle.x - 60, y: middle.y - 36) }; mouse() }
+        at(32.9) { send(.leftMouseDown, -80, 45) }
+        for step in 1...20 { at(32.9 + Double(step) * 0.02) { send(.leftMouseDragged, -80 + CGFloat(step) * 6, 45) } }
+        at(33.4) { [self] in say("barre glissée : \(model.level.map { "\(Int($0.value * 100)) %" } ?? "rien"), visage \(model.face.rawValue), tenue \(model.sliding ? "oui" : "NON")") }
+        at(35.4) { [self] in say("tenue deux secondes de plus : \(model.face.rawValue)"); send(.leftMouseUp, 40, 45) }
+        at(36.6) { [self] in say("lâchée, souris dessus : \(model.face.rawValue)") }
+        at(37.6) { [self] in say("barre partie, souris toujours là : \(model.face.rawValue)"); model.show(.memory) }
+        at(38.0) { [self] in _ = levels.press(.volumeDown, down: true, fine: false) }
+        at(38.3) { [self] in say("touche de volume, encoche ouverte : \(model.face.rawValue)") }
+        at(40.0) { [self] in say("ensuite, la même page : \(model.face.rawValue) \(model.page.rawValue)"); pointer = { away }; mouse() }
+        at(41.0) { [self] in say("souris partie : \(model.face.rawValue), vrai son \(before.0 == Sound.volume()?.value ? "inchangé" : "CHANGÉ")") }
+        at(41.2) { [self] in say("fin, clics \(panel.ignoresMouseEvents ? "traversent" : "reçus")"); NSApp.terminate(nil) }
     }
 }
 

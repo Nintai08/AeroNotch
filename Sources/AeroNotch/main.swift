@@ -2,7 +2,7 @@ import AppKit
 import NotchCore
 
 // Essais : AeroNotch --show open|announce|compact|note|chargeur|casque|disque|ecran|batterie   garde un visage affiché.
-//            avec --page music|files|timer|claude, --minuteur 25, --fichiers a.png b.pdf
+//            avec --page music|files|tools|timer|stopwatch|batteries|memory|focus|claude, --minuteur 25, --fichiers a.png b.pdf
 //            --instant 0.4 fige l'animation de branchement ; --branchements en joue trois de suite.
 //          AeroNotch --parcours   rejoue le trajet d'une souris simulée et écrit ce qui se passe.
 extension Notice {
@@ -83,17 +83,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if args.contains("--show") {
             let files = args.firstIndex(of: "--fichiers").map { args[($0 + 1)...].prefix { !$0.hasPrefix("-") }.map { URL(fileURLWithPath: $0) } } ?? []
             Shelf.saving = false
+            // --chrono <secondes>, --concentration <minutes>, --appareils-faux
+            island.demo(stopwatch: value("--chrono").flatMap(Double.init), laps: args.contains("--tours"), focus: value("--concentration").flatMap(Double.init), held: ["WhatsApp", "Discord", "WhatsApp"],
+                        cells: args.contains("--appareils-faux") ? [Cell(name: "MacBook", symbol: "laptopcomputer", level: 64, charging: true), Cell(name: "AirPods Pro", symbol: "airpods.pro", level: 71, parts: [.init(name: "G", level: 71), .init(name: "D", level: 88)]), Cell(name: "Logi M650", symbol: "computermouse.fill", level: 45), Cell(name: "Clavier", symbol: "keyboard.fill", level: 12)] : nil)
             island.demo(page: Page(rawValue: value("--page") ?? "") ?? .music, files: files, minutes: value("--minuteur").flatMap(Double.init))
         }
         island.start()
-        if value("--show") == "message" { island.demo(Message(id: "essai", app: "Messages", title: "Essai", subtitle: "", body: "Voici à quoi ressemble une notification quand elle arrive dans l’encoche, sur deux lignes au plus.")) }
+        // --site <adresse> : comme une notification de ce site, reçue par Chrome.
+        if value("--show") == "message", let host = value("--site") { island.demo(Message(id: "essai", app: "Google Chrome", title: "Camille", subtitle: host, body: "t’a envoyé un Snap", site: Site.find(app: "Google Chrome", subtitle: host, body: ""))) }
+        else if value("--show") == "message", args.contains("--depuis-iphone") { island.demo(Message(id: "essai", app: value("--depuis-iphone") ?? "", title: "Camille", subtitle: "", body: "Tu viens ce soir ? On mange vers 20 h.", phone: true)) }
+        else if value("--show") == "message" { island.demo(Message(id: "essai", app: "Messages", title: "Essai", subtitle: "", body: "Voici à quoi ressemble une notification quand elle arrive dans l’encoche, sur deux lignes au plus.")) }
         if args.contains("--show") { island.demoClaudes() }
         // --iphone, --telephone : comme si le réseau venait de là.
         // --wifi : montre le réseau actuel et le teste pour de vrai. --page-test <adresse> : une autre page que celle d'Apple, pour imiter un réseau à connexion.
         if let page = value("--page-test").flatMap(URL.init(string:)) { Probe.page = page }
         if args.contains("--wifi") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [island] in island.demo(network: args.contains("--iphone") ? .apple : args.contains("--telephone") ? .other : .none) } }
         if args.contains("--branchements") { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [island] in island.demo(arrivals: ["chargeur", "casque", "disque"].compactMap { Notice.samples[$0] }) } }
-        if args.contains("--parcours") { island.rehearse() }
+        if args.contains("--parcours") { island.rehearse(from: value("--parcours").flatMap(Double.init) ?? 0) }
     }
     func applicationWillTerminate(_ notification: Notification) { island.stop() }
 }

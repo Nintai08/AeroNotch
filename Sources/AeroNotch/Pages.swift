@@ -10,19 +10,17 @@ struct Tabs: View {
     var body: some View {
         HStack(spacing: 3) {
             ForEach(Page.tabs, id: \.self) { page in
-                let here = model.page == page
+                let here = model.page.tab == page, busy = page == .tools ? model.activity?.page.tone : nil
                 Button { model.show(page) } label: {
-                    Image(systemName: symbol(page)).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(page == .timer && model.countdown != nil ? timerOrange : .white.opacity(here ? 1 : 0.5))
+                    Image(systemName: page.symbol).font(.system(size: page == .tools ? 11 : 11.5, weight: .semibold)).foregroundStyle(busy ?? .white.opacity(here ? 1 : 0.5))
                         .frame(width: 30, height: 23)
                         .background { if here { Capsule().fill(.white.opacity(0.17)) } }
                         .overlay(alignment: .topTrailing) { if page == .files, !shelf.items.isEmpty, !here { Circle().fill(model.bright).frame(width: 5, height: 5).offset(x: -4, y: 3) } }
                         .contentShape(Capsule())
-                }.buttonStyle(.plain).help(name(page)).accessibilityLabel(name(page))
+                }.buttonStyle(.plain).help(page.name).accessibilityLabel(page.name)
             }
         }
     }
-    private func symbol(_ p: Page) -> String { p == .music ? "play.circle.fill" : p == .files ? "tray.full.fill" : "timer" }
-    private func name(_ p: Page) -> String { p == .music ? "Lecture" : p == .files ? "Fichiers" : "Minuteur" }
 }
 
 // MARK: - Minuteur
@@ -55,9 +53,10 @@ struct TimerPage: View {
 struct Ring: View {
     let part: Double
     let width: CGFloat
+    var color = timerOrange
     var body: some View {
         Circle().stroke(.white.opacity(0.2), lineWidth: width).overlay {
-            Circle().trim(from: 0, to: part).stroke(timerOrange, style: StrokeStyle(lineWidth: width, lineCap: .round)).rotationEffect(.degrees(-90)).animation(.linear(duration: 0.25), value: part)
+            Circle().trim(from: 0, to: part).stroke(color, style: StrokeStyle(lineWidth: width, lineCap: .round)).rotationEffect(.degrees(-90)).animation(.linear(duration: 0.25), value: part)
         }.padding(width / 2)
     }
 }
@@ -208,15 +207,24 @@ struct MessageView: View {
     var body: some View {
         HStack(alignment: .center, spacing: 13) {
             Group {
-                if let icon { Image(nsImage: icon).resizable().scaledToFit() } else { Image(systemName: "bell.badge.fill").font(.system(size: 24)).foregroundStyle(.white) }
+                if let icon { Image(nsImage: icon).resizable().scaledToFit() }
+                else if let letter = message.from.first {
+                    let h = hue(of: message.from)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(LinearGradient(colors: [Color(RGB(h: h, s: 0.50, b: 0.92)), Color(RGB(h: h, s: 0.68, b: 0.66))], startPoint: .top, endPoint: .bottom))
+                        .overlay { Text(String(letter).uppercased()).font(.system(size: 20, weight: .bold, design: .rounded)).foregroundStyle(.white) }.padding(4)
+                }
+                else { Image(systemName: "bell.badge.fill").font(.system(size: 24)).foregroundStyle(.white) }
             }.frame(width: 46, height: 46)
+            .overlay(alignment: .bottomTrailing) {
+                if message.phone { Image(systemName: "iphone").font(.system(size: 10, weight: .bold)).foregroundStyle(.white).frame(width: 19, height: 19).background(Circle().fill(Color(white: 0.16))).overlay(Circle().strokeBorder(.white.opacity(0.25), lineWidth: 0.6)).offset(x: 3, y: 2).accessibilityLabel("De l’iPhone") }
+            }
             VStack(alignment: .leading, spacing: 1.5) {
                 HStack(spacing: 6) {
-                    Text(message.title.isEmpty ? message.app : message.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                    Text(message.title.isEmpty ? message.from : message.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
                     Spacer(minLength: 0)
-                    if !message.title.isEmpty { Text(message.app).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.6)).lineLimit(1).layoutPriority(-1) }
+                    if !message.title.isEmpty { Text(message.from).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.6)).lineLimit(1).layoutPriority(-1) }
                 }
-                Text(message.subtitle.isEmpty ? message.body : message.subtitle + (message.body.isEmpty ? "" : "\n" + message.body))
+                Text(message.text)
                     .font(.system(size: 12.5, weight: .medium)).foregroundStyle(.white.opacity(0.82)).lineLimit(2)
             }
         }
