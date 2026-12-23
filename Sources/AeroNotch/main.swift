@@ -1,0 +1,106 @@
+import AppKit
+import NotchCore
+
+// Essais : AeroNotch --show open|announce|compact|note|chargeur|casque|disque|ecran|batterie   garde un visage affiché.
+//            avec --page music|files|timer|claude, --minuteur 25, --fichiers a.png b.pdf
+//            --instant 0.4 fige l'animation de branchement ; --branchements en joue trois de suite.
+//          AeroNotch --parcours   rejoue le trajet d'une souris simulée et écrit ce qui se passe.
+extension Notice {
+    static var samples: [String: Notice] {
+        ["chargeur": Notice(kind: .power, symbol: "bolt.fill", title: "En charge", value: "Chargeur 30 W", level: 0.73, arrival: .charger),
+         "casque": Notice(kind: .device, symbol: "airpods.pro", title: "AirPods Pro", value: "Connecté", level: 0.78, arrival: .wireless),
+         "disque": Notice(kind: .device, symbol: "externaldrive.fill", title: "Photos de vacances", value: "12 Go libres", arrival: .plugged),
+         "ecran": Notice(kind: .device, symbol: "display", title: "Studio Display", value: "5120 × 2880", arrival: .screen),
+         "chauffe": Notice(kind: .problem, symbol: "thermometer.high", title: "Le Mac chauffe", value: "97 °C, surtout Unity", action: "Quitter", arrival: .danger),
+         "memoire": Notice(kind: .problem, symbol: "memorychip.fill", title: "Mémoire saturée", value: "Google Chrome prend 6,2 Go", action: "Quitter", arrival: .danger),
+         "fort": Vitals.loud(0.9),
+         "plein": Notice(kind: .problem, symbol: "internaldrive.fill", title: "Disque presque plein", value: "8 Go libres", action: "Voir", arrival: .warning),
+         "vide": Notice(kind: .problem, symbol: "bolt.badge.clock.fill", title: "Claude vide la batterie", value: "8,4 W en arrière-plan", action: "Voir", arrival: .warning),
+         "batterie": Notice(kind: .power, symbol: "battery.50percent", title: "Faible", value: "18 %", level: 0.18)]
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let island = Island()
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--show"), args.count > i + 1 {
+            let wanted = args[i + 1]
+            let sample = Notice.samples[wanted]
+            island.forced = sample != nil ? .notice : Face(rawValue: wanted)
+            // --show volume|casque-fort|muet|lumiere, avec --a 0.6
+            let at = args.firstIndex(of: "--a").flatMap { args.count > $0 + 1 ? Double(args[$0 + 1]) : nil } ?? 0.6
+            let levels = ["volume": Level(kind: .volume, value: at, symbol: "speaker.wave.3.fill"), "casque-fort": Level(kind: .volume, value: 0.88, symbol: "airpods.pro", ears: true),
+                          "muet": Level(kind: .volume, value: at, muted: true, symbol: "speaker.slash.fill"), "lumiere": Level(kind: .brightness, value: at, symbol: "sun.max.fill")]
+            if let level = levels[wanted] { island.forced = .level; island.demo(level: level) }
+            if let sample { island.demo(sample, frozen: args.firstIndex(of: "--instant").flatMap { args.count > $0 + 1 ? Double(args[$0 + 1]) : nil }) }
+        }
+        // AeroNotch --debit : trois tests rapides de suite, pour juger de leur régularité.
+        if args.contains("--debit") {
+            Task {
+                for _ in 0..<3 {
+                    let start = Date(), reach = await Probe.reach(), ping = await Probe.ping(), speed = await Probe.speed(limit: 25_000_000) { _ in }
+                    print("\(reach), \(ping.map { "\($0) ms" } ?? "?"), \(speed.map { speedText($0).number + " " + speedText($0).unit } ?? "?"), en \(String(format: "%.1f", Date().timeIntervalSince(start))) s")
+                }
+                exit(0)
+            }
+            return
+        }
+        // AeroNotch --sante : les mesures du moment, et les apps les plus gourmandes. N'alerte pas.
+        if args.contains("--sante") {
+            let h = Vitals.read(), loads = Vitals.loads(during: 2)
+            print("puce \(h.chip.map { "\(Int($0)) °C" } ?? "inconnue"), disque \(freeText(h.free ?? 0)), mémoire niveau \(h.pressure), batterie \(h.percent ?? -1) %, \(h.plugged ? "branché" : "sur batterie")")
+            for l in loads.sorted(by: { $0.watts > $1.watts }).prefix(5) { print("  \(l.name) : \(wattText(l.watts)), \(memoryText(l.memory))") }
+            print("  la plus lourde : \(loads.max { $0.memory < $1.memory }.map { "\($0.name), \(memoryText($0.memory))" } ?? "aucune")")
+            let names = ["thermometer.high", "memorychip.fill", "internaldrive.fill", "bolt.badge.clock.fill", "battery.25percent", "ear.trianglebadge.exclamationmark"].filter { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil }
+            print("casque sans fil : \(Sound.readHeadphones().map { "volume \(Int(($0.volume * 100).rounded())) %, \($0.playing ? "du son passe" : "silence")" } ?? "aucun")")
+            print("dessins manquants : \(names.isEmpty ? "aucun" : names.joined(separator: ", "))")
+            exit(0)
+        }
+        // AeroNotch --appareils <fichier> : écrit ce qui est reconnu en ce moment, et la batterie de la sortie son.
+        if let i = args.firstIndex(of: "--appareils"), args.count > i + 1 {
+            let name = args.count > i + 2 ? args[i + 2] : ""
+            try? (Devices.report() + "\nbatterie : \(Devices.level(name).map { "\(Int($0 * 100)) %" } ?? "inconnue")\n").write(toFile: args[i + 1], atomically: true, encoding: .utf8)
+            exit(0)
+        }
+        // AeroNotch --convertir <fichiers> : essaie chaque conversion proposée, à côté des fichiers donnés.
+        if let i = args.firstIndex(of: "--convertir") {
+            Task {
+                for path in args[(i + 1)...] {
+                    let url = URL(fileURLWithPath: path)
+                    for format in FileTools.targets(for: url) {
+                        let start = Date()
+                        do { let made = try await FileTools.convert(url, to: format) { _ in }; print(String(format: "✓ %@ → %@ : %@ (%.1f s)", url.lastPathComponent, format.label, made.lastPathComponent, Date().timeIntervalSince(start))) }
+                        catch { print("✗ \(url.lastPathComponent) → \(format.label) : \(error.localizedDescription)") }
+                    }
+                }
+                exit(0)
+            }
+            return
+        }
+        func value(_ name: String) -> String? { args.firstIndex(of: name).flatMap { args.count > $0 + 1 ? args[$0 + 1] : nil } }
+        if args.contains("--show") {
+            let files = args.firstIndex(of: "--fichiers").map { args[($0 + 1)...].prefix { !$0.hasPrefix("-") }.map { URL(fileURLWithPath: $0) } } ?? []
+            Shelf.saving = false
+            island.demo(page: Page(rawValue: value("--page") ?? "") ?? .music, files: files, minutes: value("--minuteur").flatMap(Double.init))
+        }
+        island.start()
+        if value("--show") == "message" { island.demo(Message(id: "essai", app: "Messages", title: "Essai", subtitle: "", body: "Voici à quoi ressemble une notification quand elle arrive dans l’encoche, sur deux lignes au plus.")) }
+        if args.contains("--show") { island.demoClaudes() }
+        // --iphone, --telephone : comme si le réseau venait de là.
+        // --wifi : montre le réseau actuel et le teste pour de vrai. --page-test <adresse> : une autre page que celle d'Apple, pour imiter un réseau à connexion.
+        if let page = value("--page-test").flatMap(URL.init(string:)) { Probe.page = page }
+        if args.contains("--wifi") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [island] in island.demo(network: args.contains("--iphone") ? .apple : args.contains("--telephone") ? .other : .none) } }
+        if args.contains("--branchements") { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [island] in island.demo(arrivals: ["chargeur", "casque", "disque"].compactMap { Notice.samples[$0] }) } }
+        if args.contains("--parcours") { island.rehearse() }
+    }
+    func applicationWillTerminate(_ notification: Notification) { island.stop() }
+}
+
+MainActor.assumeIsolated {
+    let app = NSApplication.shared, delegate = AppDelegate()
+    app.delegate = delegate
+    app.setActivationPolicy(.accessory)
+    withExtendedLifetime(delegate) { app.run() }
+}

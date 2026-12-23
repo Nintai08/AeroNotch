@@ -1,0 +1,5 @@
+.build/
+build/
+versions/
+.DS_Store
+build-*.log

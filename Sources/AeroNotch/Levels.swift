@@ -1,0 +1,111 @@
+import AppKit
+import NotchCore
+
+/// Un niveau à montrer.
+struct Level: Equatable {
+    enum Kind: Equatable { case volume, brightness }
+    let kind: Kind
+    var value: Double
+    var muted = false
+    var symbol: String
+    /// Un casque sans fil : la barre se réchauffe quand ça devient fort.
+    var ears = false
+    /// Change à chaque appui au bout de la course : la barre fait un petit rebond.
+    var bump = 0
+}
+
+/// Les touches de volume et de luminosité. On les prend à la place de macOS, qui n'affiche alors pas sa bulle ;
+/// si l'encoche ne peut rien montrer, on les lui laisse.
+@MainActor
+final class Levels {
+    static var on: Bool {
+        get { UserDefaults.standard.object(forKey: "niveaux") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "niveaux") }
+    }
+    /// Pour les essais : tout se passe pareil, mais rien n'est réglé.
+    var dry = false
+    var free: () -> Bool = { false }
+    var onLevel: (Level) -> Void = { _ in }
+    private(set) var tapped = false
+
+    private let sound: Sound
+    private var tap: CFMachPort?, waiting: Timer?
+    private var bumps = 0, dryVolume: Double?, dryLight: Double?
+    init(sound: Sound) { self.sound = sound }
+
+    func start() {
+        // Le volume peut changer sans les touches : la tige des AirPods, le centre de contrôle.
+        sound.onVolume = { [weak self] in guard let self, Self.on, self.free() else { return }; self.show($0) }
+        attach()
+        if tap == nil { waiting = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.attach() } } }
+    }
+    private func attach() {
+        guard tap == nil, AXIsProcessTrusted() else { return }
+        let me = Unmanaged.passUnretained(self).toOpaque()
+        // 14 : les touches spéciales seulement. Ce qui est tapé au clavier ne passe jamais ici.
+        guard let port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: 1 << 14, callback: { _, type, event, me in
+            guard let me else { return Unmanaged.passUnretained(event) }
+            let keep = MainActor.assumeIsolated { Unmanaged<Levels>.fromOpaque(me).takeUnretainedValue().handle(type, event) }
+            return keep ? nil : Unmanaged.passUnretained(event)
+        }, userInfo: me) else { return }
+        tap = port; tapped = true
+        waiting?.invalidate(); waiting = nil
+        CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, port, 0), .commonModes)
+        CGEvent.tapEnable(tap: port, enable: true)
+    }
+
+    /// Vrai si la touche est pour nous.
+    private func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput { if let tap { CGEvent.tapEnable(tap: tap, enable: true) }; return false }
+        guard type.rawValue == 14, let press = NSEvent(cgEvent: event), press.subtype.rawValue == 8, let (key, down) = MediaKey.parse(press.data1) else { return false }
+        let flags = press.modifierFlags.intersection([.option, .shift, .command, .control])
+        // ⌥ seule ouvre les réglages, ⌘ change la recopie d'écran : ça reste à macOS.
+        guard Self.on, free(), flags.isEmpty || flags == .shift || flags == [.option, .shift] else { return false }
+        return self.press(key, down: down, fine: flags == [.option, .shift])
+    }
+    func press(_ key: MediaKey, down: Bool, fine: Bool) -> Bool {
+        if key.isVolume {
+            guard sound.adjustable else { return false }
+            guard down else { return true }
+            if dry { dryPress(key, fine); return true }
+            sound.press(key, fine: fine) { [weak self] in self?.show($0, pressed: key) }
+        } else {
+            guard let light = dry ? dryLight ?? Light.value : Light.value else { return false }
+            guard down else { return true }
+            let next = stepped(light, up: key == .brightnessUp, fine: fine)
+            if dry { dryLight = next } else { Light.set(next) }
+            if next == light { bumps += 1 }
+            onLevel(Level(kind: .brightness, value: next, symbol: "sun.max.fill", bump: bumps))
+        }
+        return true
+    }
+    private func dryPress(_ key: MediaKey, _ fine: Bool) {
+        let old = dryVolume ?? 0.5, next = key == .mute ? old : stepped(old, up: key == .volumeUp, fine: fine)
+        dryVolume = next
+        show(Sound.Volume(value: next, muted: key == .mute, headphones: nil, before: old), pressed: key)
+    }
+    private func show(_ v: Sound.Volume, pressed key: MediaKey? = nil) {
+        if let key, key != .mute, v.value == v.before { bumps += 1 }
+        let silent = v.muted || v.value < 0.001
+        onLevel(Level(kind: .volume, value: v.value, muted: silent, symbol: silent ? "speaker.slash.fill" : v.headphones ?? "speaker.wave.3.fill", ears: v.headphones != nil, bump: bumps))
+    }
+}
+
+/// La luminosité de l'écran du Mac (fonctions privées de macOS).
+enum Light {
+    nonisolated(unsafe) private static let library = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_NOW)
+    private static func symbol<T>(_ name: String, _ type: T.Type) -> T? { dlsym(library, name).map { unsafeBitCast($0, to: type) } }
+    private static let get = symbol("DisplayServicesGetBrightness", (@convention(c) (UInt32, UnsafeMutablePointer<Float>) -> Int32).self)
+    private static let put = symbol("DisplayServicesSetBrightness", (@convention(c) (UInt32, Float) -> Int32).self)
+    private static var screen: CGDirectDisplayID? {
+        var ids = [CGDirectDisplayID](repeating: 0, count: 8), count: UInt32 = 0
+        guard CGGetActiveDisplayList(8, &ids, &count) == .success else { return nil }
+        return ids.prefix(Int(count)).first { CGDisplayIsBuiltin($0) != 0 }
+    }
+    static var value: Double? {
+        var v: Float = 0
+        guard let screen, let get, put != nil, get(screen, &v) == 0 else { return nil }
+        return Double(v)
+    }
+    static func set(_ value: Double) { if let screen, let put { _ = put(screen, Float(value)) } }
+}
