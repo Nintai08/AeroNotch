@@ -8,7 +8,7 @@
 
 <a href="https://github.com/Nintai08/AeroNotch/releases/latest/download/Aero-Notch.dmg"><img src="docs/images/telecharger.png" width="360" alt="Télécharger Aero Notch pour Mac"></a>
 
-[![Version](https://img.shields.io/badge/version-0.9.0-3b82f6)](https://github.com/Nintai08/AeroNotch/releases/latest)
+[![Version](https://img.shields.io/badge/version-0.9.1-3b82f6)](https://github.com/Nintai08/AeroNotch/releases/latest)
 ![macOS](https://img.shields.io/badge/macOS-26%2B-111111)
 ![Swift](https://img.shields.io/badge/Swift-6.2-f05138)
 [![Licence](https://img.shields.io/badge/licence-MIT%20%2B%20Commons%20Clause-8b5cf6)](docs/CONDITIONS.md)
@@ -37,6 +37,7 @@
 
 | Version | Contenu | Téléchargement |
 |---|---|---|
+| 0.9.0 | Lueur du micro et 74 actions | [Aero-Notch.dmg](https://github.com/Nintai08/AeroNotch/releases/download/v0.9.0/Aero-Notch.dmg) |
 | 0.8.1 | Installeur et licence | [Aero-Notch.dmg](https://github.com/Nintai08/AeroNotch/releases/download/v0.8.1/Aero-Notch.dmg) |
 | 0.8.0 | Raccourcis du trackpad | [Aero-Notch-0.8.0.zip](https://github.com/Nintai08/AeroNotch/releases/download/v0.8.0/Aero-Notch-0.8.0.zip) |
 | 0.7.4 | Menu d'outils, avant les raccourcis | [Aero-Notch-0.7.4.zip](https://github.com/Nintai08/AeroNotch/releases/download/v0.7.4/Aero-Notch-0.7.4.zip) |

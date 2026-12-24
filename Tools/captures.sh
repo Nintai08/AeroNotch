@@ -33,7 +33,7 @@ ATTENTE=4 photo fichiers    haut 600 270 --show open --page files --vitrine --fi
 photo outils      haut 600 170 --show open --page tools --vitrine
 photo minuteur    haut 600 270 --show open --page timer --vitrine
 photo batteries   haut 600 270 --show open --page batteries --vitrine --appareils-faux
-photo raccourcis  haut 600 300 --show open --page shortcuts --vitrine --actes-depart
+photo raccourcis  haut 680 340 --show open --page shortcuts --vitrine --actes-depart
 photo claude      haut 600 300 --show open --page claude --vitrine
 photo message     haut 600 170 --show message --depuis-iphone Messages
 photo volume      haut 600 130 --show volume --a 0.6

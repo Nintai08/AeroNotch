@@ -380,8 +380,9 @@ do {
 // Tailles
 let m = Metrics(notch: 179, bar: 32)
 check("au repos, exactement l'encoche", m.box(.idle, .init()).width == 179 && m.box(.idle, .init()).height == 32)
-for face in Face.allCases { for page in Page.allCases { let box = m.box(face, .init(music: true, claudes: 9, page: page)); check("\(face.rawValue) contient l'encoche", box.width >= 179 && box.height >= 32 && box.height <= 290) } }
-check("les onglets ne bougent pas", Set(Page.allCases.map { m.box(.open, .init(music: true, files: true, page: $0)).width }).count == 1)
+for face in Face.allCases { for page in Page.allCases { let box = m.box(face, .init(music: true, claudes: 9, page: page)); check("\(face.rawValue) contient l'encoche et tient dans sa fenêtre, ombre comprise", box.width >= 179 && box.height >= 32 && box.height <= Metrics.canvas.height - 40 && box.width <= Metrics.canvas.width - 76) } }
+// Les onglets sont posés sur openWidth, au milieu : une page plus étroite les couperait, et un clic y laisserait la souris dehors.
+check("les onglets tiennent dans toutes les pages", Page.allCases.allSatisfy { m.box(.open, .init(music: true, files: true, page: $0)).width >= Metrics.openWidth })
 
 print(failures == 0 ? "\(count) vérifications réussies" : "\(failures) échecs sur \(count)")
 exit(failures == 0 ? 0 : 1)

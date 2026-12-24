@@ -4,7 +4,7 @@ import NotchCore
 struct IslandView: View {
     @ObservedObject var model: IslandModel
     @Environment(\.accessibilityReduceMotion) private var still
-    static let canvas = CGSize(width: 480, height: 330)
+    static let canvas = CGSize(width: Metrics.canvas.width, height: Metrics.canvas.height)
     /// Le verre dépasse au-dessus de l'écran : son bord du haut ne se voit pas, il semble sortir de l'encoche.
     private static let lift: CGFloat = 40
 
@@ -104,7 +104,8 @@ struct IslandView: View {
                     if let activity = model.activity, model.page != activity.page, model.page != .tools, model.claudeCount == 0 { remaining(activity).padding(.trailing, 6).onTapGesture { model.show(activity.page) } }
                     Corner(model: model, claudes: model.claudes)
                 }
-                .padding(.horizontal, 13).frame(height: m.bar).transition(.opacity)
+                // Toujours à la même place, même quand la page est plus large : un onglet cliqué ne laisse jamais la souris dehors.
+                .padding(.horizontal, 13).frame(width: Metrics.openWidth, height: m.bar).transition(.opacity)
                 Group {
                     switch model.page {
                     case .music: player

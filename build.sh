@@ -5,7 +5,7 @@
 #   ./build.sh --dmg      → version finale et son installeur, build/Aero-Notch.dmg, sans rien installer
 set -euo pipefail
 cd "$(dirname "$0")"
-APP_NAME="Aero Notch"; BUNDLE_ID="fr.alexismarx.aeronotch"; VERSION="0.9.0"
+APP_NAME="Aero Notch"; BUNDLE_ID="fr.alexismarx.aeronotch"; VERSION="0.9.1"
 IDENTITY="${IDENTITY:-Nuuki Cyril Local Signing}"; OUT="build/$APP_NAME.app"
 # Sans certificat, l'app marche aussi, mais macOS redemande les autorisations après chaque nouvelle version.
 security find-identity -p codesigning | grep -qF "$IDENTITY" || IDENTITY="-"

@@ -1,6 +1,11 @@
 # Historique
 
-Les versions suivent la forme `majeure.mineure.correctif`. Le code des versions 0.6.1, 0.7.4, 0.8.0, 0.8.1 et 0.9.0 est disponible par étiquette Git ; les étapes intermédiaires n'ont pas été conservées.
+Les versions suivent la forme `majeure.mineure.correctif`. Le code des versions 0.6.1, 0.7.4, 0.8.0, 0.8.1, 0.9.0 et 0.9.1 est disponible par étiquette Git ; les étapes intermédiaires n'ont pas été conservées.
+
+## 0.9.1 — 24 décembre 2026
+
+### Modifié
+- La page des raccourcis est plus grande et plus aérée. Les onglets restent à leur place quand l'encoche s'élargit.
 
 ## 0.9.0 — 24 décembre 2026
 
