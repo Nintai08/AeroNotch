@@ -6,7 +6,7 @@ precision highp float;
 out vec4 o;
 uniform sampler2D A, M;   // Le Mac tel que la caméra le voit ; son écran, vu de face.
 uniform vec2 R, jit, tilt; uniform vec3 C, X, Y, Z, O, lo, hi; uniform float F, T, U, spot, s, high, focus, lens, turn, ior;
-uniform vec4 foot, ball, hang, drops[13]; uniform float calm, haze; uniform vec3 glow;
+uniform vec4 foot, ball, hang, drops[13]; uniform float calm, haze, lumen; uniform vec3 glow;
 float sat(float x) { return clamp(x, 0.0, 1.0); }
 float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
 float rbox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r; }
@@ -54,7 +54,7 @@ vec3 env(vec3 l) {
     e += vec3(0.38, 0.62, 1.25) * 4.2 * window(d, normalize(vec3(0.80, 0.18, -0.42)), vec3(0, 1, 0), vec2(0.10, 1.25), 0.06);
     e += vec3(1.25, 0.62, 0.48) * 2.4 * window(d, normalize(vec3(0.62, -0.10, 0.60)), vec3(0, 1, 0), vec2(0.05, 0.60), 0.05);
     e += vec3(0.75, 0.85, 1.0) * 1.7 * window(d, normalize(vec3(0.05, 1.0, -0.35)), vec3(0, 0, 1), vec2(0.85, 0.22), 0.12);
-    return e;
+    return e * lumen;   // lumen : la lumière qui trouve la goutte, dans le noir.
 }
 float fres(float c, float f0) { return f0 + (1.0 - f0) * pow(1.0 - sat(c), 5.0); }
 bool onLid(vec2 q) { return abs(q.x) * U < 757.0 && q.y > edge() && q.y * U + spot < 996.0; }

@@ -1,6 +1,6 @@
-// « La goutte ». Une goutte tombe sur l'écran du Mac, juste sur l'encoche, et devient la barre. Puis tout s'enchaîne, chaque coupe sur un battement, jusqu'au nom.
+// « La goutte ». Une goutte tombe sur l'écran du Mac, juste sur l'encoche, et devient la barre. Puis tout s'enchaîne, chaque coupe sur un battement ; un doigt éteint l'écran, et une dernière goutte le rallume.
 // Du cinéma : cinémascope (2,39:1), 24 images par seconde, obturateur à 180°, des plans et des coupes.
-const DURATION = 24, FPS = 24, SHUTTER = .5 / FPS, W = 1920, H = 804, CUES = [], cue = (t, name, p) => CUES.push({ t, name, p });
+const DURATION = 27.5, FPS = 24, SHUTTER = .5 / FPS, W = 1920, H = 804, CUES = [], cue = (t, name, p) => CUES.push({ t, name, p });
 const slow = x => { x = clamp(x); return x * x * x * (x * (6 * x - 15) + 10); }, glide = (t, a, b) => slow((t - a) / (b - a));
 /// Des valeurs clés reliées sans jamais s'arrêter net : [instant, valeur], pente continue (cubique monotone).
 function curve(keys) {
@@ -14,11 +14,12 @@ const shake = (t, at, k) => { const x = t - at; return x < 0 ? [0, 0, 0] : [Math
 // ───────────── Le montage ───────────── Tout se passe au même endroit : devant le Mac. Du premier regard sur la goutte à la barre ouverte, il n'y a pas de coupe.
 // Une fois la barre ouverte, le film a un tempo : 120 battements par minute, soit douze images. Chaque plan est coupé sur un battement.
 const beat = n => 214 / 24 + n / 2 - 1e-3;
-const CUT = { dark: 0, take: 4.0, message: beat(4), casque: beat(7), charge: beat(9), volume: beat(11), lumiere: beat(12), minuteur: beat(13), silence: beat(14), wide: beat(16), sign: beat(20) }, SNAP = 6.15, HIT = 7.6, OPEN = HIT + 1.32, FALL = .5, HIT2 = beat(17);
+const CUT = { dark: 0, take: 4.0, message: beat(4), casque: beat(7), charge: beat(9), touches: beat(11), mission: beat(12), volume: beat(14), nuit: beat(16), goutte: beat(20), sign: beat(27) }, SNAP = 6.15, HIT = 7.6, OPEN = HIT + 1.32, FALL = .5, HIT2 = beat(23);
 SCREEN.tilt = .75;   // Le capot grand ouvert : ce qui tombe droit tombe sur l'écran.
-cue(.4, 'air'); cue(1.0, 'rim'); cue(CUT.take, 'swell'); cue(SNAP - 1.1, 'neck'); cue(SNAP, 'snap'); cue(SNAP + .55, 'fall'); cue(HIT, 'splash'); cue(OPEN, 'open'); for (const k of ['message', 'casque', 'charge', 'volume', 'lumiere', 'minuteur', 'silence', 'wide']) cue(CUT[k], k); cue(HIT2, 'drop'); cue(CUT.sign, 'sign'); cue(DURATION, 'end');
+cue(.4, 'air'); cue(1.0, 'rim'); cue(CUT.take, 'swell'); cue(SNAP - 1.1, 'neck'); cue(SNAP, 'snap'); cue(SNAP + .55, 'fall'); cue(HIT, 'splash'); cue(OPEN, 'open'); for (const k of ['message', 'casque', 'charge', 'touches', 'mission', 'volume', 'nuit', 'goutte']) cue(CUT[k], k); cue(HIT2, 'drop'); cue(CUT.sign, 'sign'); cue(DURATION, 'end');
 
 // ───────────── La goutte ─────────────
+const BORN = beat(20.75);   // Presque un battement de noir complet, avant qu'elle apparaisse.
 // U : une unité de la goutte, en points d'écran. SPOT : où elle touche, juste sous l'encoche. Le contour de la couronne finit sur celui de la barre.
 const U = 48, SPOT = 52, PANEL = [372, 104, 30], HIGH = 4.9, O = [0, (SCREEN.h + SCREEN.below - SPOT) * Math.cos(SCREEN.tilt), -(SCREEN.h + SCREEN.below - SPOT) * Math.sin(SCREEN.tilt)];
 const hangs = curve([[0, 2.10], [.8, 1.55], [1.5, 1.08], [SNAP - CUT.take, .55]]);
@@ -41,7 +42,8 @@ function splashAt(x, pace = 1) {
 }
 function dropAt(t) {
   if (t >= CUT.take && t < CUT.message) { const a = fallAt(t), b = splashAt(t - HIT); return a || b ? { ...a, ...b } : null; }
-  if (t >= CUT.wide && t < CUT.sign) { const x = HIT2 - t, b = splashAt(-x, 2.1), k = 1 - x / FALL; return x > -.04 ? { ball: [Math.max(-1, .72 + 8.4 * (1 - Math.max(0, k) ** 1.6) - (x < 0 ? 18 * -x : 0)), .95, 1.12, 1], ...b } : b; }
+  // La seconde naît dans le noir : une lueur la trouve, elle flotte un instant, puis tombe d'un coup.
+  if (t >= BORN && t < CUT.sign) { const x = HIT2 - t, b = splashAt(-x, 1.75), k = clamp(1 - x / FALL), y = t - BORN; return x > -.04 ? { ball: [Math.max(-1, x > 0 ? mix(HIGH + .25 * glide(t, BORN, HIT2 - FALL), .72, k ** 1.9) : .72 - 20 * -x), .30 + .66 * spring(y, .5, .22), 1.0 + .10 * Math.sin(y * 15) * Math.exp(-y * 3) + .14 * k, 1], lumen: 2.3 * glide(t, BORN - .05, BORN + .50) * (1 - .30 * ease(t, HIT2 - .1, HIT2 + .5)), ...b } : b; }
   return null;
 }
 /// La boîte où chercher la goutte, pour ne pas calculer le reste de l'image.
@@ -58,27 +60,31 @@ const TAKE = curve([[4.0, [160, 0, .12, -.40, 2.20, 1]], [6.15, [140, 0, .05, -.
 // Pour l'écran : x, y visés, grossissement, lacet, tangage, roulis.
 const SHOTS = [
   [CUT.dark, curve([[0, [-330, 600, .48, .46, -.34, .008]], [4.0, [-215, 330, .78, .26, -.42, .004]]])],
-  [CUT.wide, curve([[CUT.wide, [410, 360, .52, -.44, -.36, -.014]], [CUT.sign + .1, [318, 380, .66, -.18, -.30, 0]]])],
   [CUT.sign, curve([[CUT.sign, [0, 492, 1.72, .0, .02, 0]], [CUT.sign + .6, [-14, 494, 1.42, -.09, .02, -.003]], [DURATION, [6, 492, 1.365, .045, .02, .003]]])]];
 /// Les plans rapides : le contenu, la taille du verre, sa teinte, le fond, la force du coup, et la caméra (arrivée brusque, puis dérive).
 const SEA = [[.004, .018, .026], [.045, .200, .260], [.34, .90, 1.05], [.40, .62, 1.10]], LEAF = [[.004, .020, .014], [.045, .220, .150], [.36, 1.0, .66], [.30, .70, .95]], EMBER = [[.030, .014, .008], [.290, .140, .070], [1.15, .72, .36], [1.05, .40, .36]], ROSE = [[.028, .008, .020], [.280, .075, .170], [1.10, .46, .62], [1.05, .58, .34]];
 const NIGHT = [[.012, .010, .030], [.100, .080, .230], [.60, .52, 1.0], [.80, .36, .62]], BLUE = [[.006, .011, .026], [.075, .150, .370], [.46, .72, 1.20], [.80, .42, 1.00]];
+const IRIS = [[.016, .014, .048], [.150, .120, .390], [.86, .70, 1.45], [1.15, .50, .90]];
 const SHOW = [
   ['message', [392, 116, 32], [.20, .62, .46], BLUE, .55, [[0, [-46, 58, 5.6, .54, .12, .030]], [.28, [-12, 73, 4.25, .43, .08, .016]], [1.5, [8, 78, 3.80, .10, .02, -.006]]]],
   ['casque', [330, 94, 28], [.34, .58, .90], SEA, .50, [[0, [56, 46, 6.0, -.56, .06, -.030]], [.26, [12, 60, 4.75, -.44, .06, -.016]], [1, [2, 63, 4.45, -.32, .04, -.006]]]],
   ['charge', [330, 94, 28], [.26, .74, .44], LEAF, .55, [[0, [-10, 30, 6.4, .10, -.52, .012]], [.26, [0, 56, 4.85, .08, -.40, .006]], [1, [0, 60, 4.55, .04, -.30, 0]]]],
-  ['volume', [303, 63, 21], [.62, .62, .74], NIGHT, .42, [[0, [-70, 34, 7.0, .38, .08, .026]], [.18, [-6, 47, 5.1, .28, .06, .012]], [.5, [0, 50, 4.8, .20, .05, .006]]]],
-  ['lumiere', [303, 63, 21], [.95, .70, .34], EMBER, .42, [[0, [70, 34, 7.0, -.38, .08, -.026]], [.18, [6, 47, 5.1, -.28, .06, -.012]], [.5, [0, 50, 4.8, -.20, .05, -.006]]]],
-  ['minuteur', [340, 112, 34], [.95, .55, .24], ROSE, .55, [[0, [0, 60, 3.2, .02, .03, 0]], [.20, [0, 72, 4.3, .01, .02, 0]], [.5, [0, 74, 4.6, 0, .02, 0]]]],
-  ['silence', [340, 112, 34], [.46, .40, .86], NIGHT, 0, [[0, [0, 75, 4.5, -.05, .02, 0]], [1, [0, 77, 4.0, .05, .02, 0]]]],
-].map(([id, box, tint, pal, amp, cam], i) => ({ id, i, at: CUT[id], end: Object.values(CUT).find(c => c > CUT[id]), box, tint, pal: pal.flat(), amp, cam: curve(cam.map(([x, v]) => [CUT[id] + x, v])) }));
-const shot = t => t >= CUT.message && t < CUT.wide ? SHOW.findLast(s => t >= s.at) : null;
-SHOTS.push(...SHOW.map(s => [s.at, s.cam])); SHOTS.sort((a, b) => a[0] - b[0]);
+  ['touches', [179, 32, 10], [.40, .56, 1.0], IRIS, .30, [[0, [-150, 0, 800, .62, .34, 1.75]], [.5, [-196, 0, 772, .56, .26, 2.15]]], { crane: true, lens: 2.6 }],
+  ['mission', [179, 32, 10], [.40, .56, 1.0], IRIS, .55, [[0, [-590, 120, 2.6, .34, .10, .020]], [.30, [-360, 420, .92, .26, .03, .010]], [1, [-345, 462, .81, .14, -.02, .004]]], { lens: 1.0 }],
+  ['volume', [179, 32, 10], [.62, .62, .74], ROSE, .45, [[0, [450, 110, 260, .50, -.62, .76]], [.3, [440, 134, 206, .58, -.42, .615]], [1, [446, 138, 200, .60, -.31, .635]]], { crane: true, lens: 1.3 }],
+  ['nuit', [179, 32, 10], [.95, .70, .34], EMBER, .45, [[0, [-450, 110, 260, .50, .62, .76]], [.3, [-440, 134, 206, .58, .42, .615]], [2, [-410, 138, 196, .61, .20, .645]]], { crane: true, lens: 1.3 }],
+].map(([id, box, tint, pal, amp, cam, more], i) => ({ id, i, ...more, at: CUT[id], end: Object.values(CUT).find(c => c > CUT[id]), box, tint, pal: pal.flat(), amp, cam: curve(cam.map(([x, v]) => [CUT[id] + x, v])) }));
+const shot = t => t >= CUT.message && t < CUT.goutte ? SHOW.findLast(s => t >= s.at) : null;
+SHOTS.push(...SHOW.filter(s => !s.crane).map(s => [s.at, s.cam])); SHOTS.sort((a, b) => a[0] - b[0]);
 const HITS = [[HIT, .9], [OPEN, .30], ...SHOW.map(s => [s.at, s.amp]), [HIT2, .35], [CUT.sign, .8]];
+// La seconde goutte : de près dans le noir, puis, au choc, la grue recule et découvre l'ordinateur entier qui se rallume.
+const LAST = curve([[CUT.goutte, [0, O[1] + 190, O[2], .02, .18, 1.95]], [HIT2 - FALL, [0, O[1] + 172, O[2], .06, .08, 2.12]], [HIT2, [0, O[1] + 62, O[2], .16, .03, 2.26]], [HIT2 + .14, [10, O[1] + 36, O[2] + 6, .20, .01, 2.18]], [HIT2 + .80, [300, 452, -372, .50, -.30, .70]], [CUT.sign + .1, [300, 440, -356, .53, -.22, .74]]]);
 /// La caméra à l'instant t, et la distance où l'objectif est au point.
 function eyeAt(t) {
   const jolt = s => HITS.map(([a, g]) => shake(t, a, 5.5 * g / s)).reduce((a, b) => add(a, b));
   if (t >= CUT.take && t < CUT.message) { const [up, out, el, az, s] = TAKE(t), k = jolt(s), at = add(O, [k[0], up + k[1], out]), c = crane({ at, el, az, s, roll: k[2] * .002 }, W, H), h = fallAt(Math.min(t, HIT))?.ball[0] ?? 0, on = add(O, [0, U * h * (1 - glide(t, HIT - .5, HIT + .1)), 0]); return { ...c, s, near: Math.hypot(...add(on, c.C, -1)) }; }
+  const g = shot(t)?.crane ? shot(t).cam : t >= CUT.goutte && t < CUT.sign ? LAST : null;
+  if (g) { const [x, y, z, el, az, s] = g(t), k = jolt(s); return { ...crane({ at: [x + k[0], y + k[1], z], el, az, s, roll: k[2] * .002 }, W, H), s, near: H * 1.9 / s }; }
   const [x, y, s, yaw, pitch, roll] = SHOTS.findLast(s => t >= s[0])[1](t), k = jolt(s); return { ...camera({ x: x + k[0], y: y + k[1], s, yaw, pitch, roll: roll + k[2] * .002 }, W, H), s, near: H * 1.9 / s };
 }
 
@@ -87,19 +93,48 @@ const DAWN = [[.022, .020, .050], [.150, .120, .280], [.86, .66, .86], [1.10, .5
 const palette = t => shot(t)?.pal ?? (t < CUT.message ? DEEP : DAWN);
 /// Chaque coupe est un éclair : la lumière part trop haut et retombe aussitôt.
 const phased = (start, during, after) => t => { const s = shot(t); return t < CUT.message ? start(t) : s ? during(t - s.at, s) : after(t); };
-const bright = phased(curve([[0, .5], [2.2, .95], [3.8, 1.0], [6.8, 1.05], [HIT - .02, 1.0], [HIT + .06, 1.75], [HIT + .7, 1.15], [OPEN, 1.25], [12.599, 1], [12.6, 1.6], [13.2, 1.05], [15.999, 1], [16.0, 1.3], [16.6, .9], [17.7, .30], [19.399, .26], [19.4, 1.15], [HIT2 - .02, 1.05], [HIT2 + .08, 1.7], [HIT2 + 1, 1.35], [23.399, 1.35], [23.4, 2.6], [24.3, 1.30], [32, 1.15]]), (x, s) => s.id === 'silence' ? mix(.75, .27, ease(x, 0, .45)) : 1.22 + 1.1 * Math.exp(-x / .10), curve([[CUT.wide, 1.15], [HIT2 - .02, 1.05], [HIT2 + .06, 1.9], [HIT2 + .7, 1.35], [CUT.sign - .002, 1.40], [CUT.sign, 2.6], [CUT.sign + .8, 1.30], [DURATION, 1.15]]));
-const lamp = phased(curve([[0, [-150, 40, 60]], [3.999, [120, 40, 60]], [4.0, [-130, 40, 60]], [HIT, [70, 40, 60]], [OPEN, [-200, 60, 60]], [10.2, [-60, 150, 60]], [12.599, [240, 130, 60]], [12.6, [240, 60, 60]], [13.9, [120, 160, 60]], [15.999, [-220, 140, 60]], [16.0, [-230, 60, 60]], [17.3, [-60, 165, 60]], [19.399, [190, 130, 60]], [19.4, [-200, 60, 90]], [23.399, [200, 120, 90]], [23.4, [-560, 470, 90]], [25.7, [60, 440, 90]], [32, [560, 430, 90]]]), (x, s) => { const k = x / (s.end - s.at), d = s.i % 2 ? 1 : -1; return [d * mix(-.62, .46, 1 - (1 - k) ** 2) * s.box[0], s.box[1] * mix(.55, 1.32, Math.min(1, k * 1.6)), 60]; }, curve([[CUT.wide, [-200, 60, 90]], [CUT.sign - .002, [200, 120, 90]], [CUT.sign, [-560, 470, 90]], [CUT.sign + 1.8, [60, 440, 90]], [DURATION, [560, 430, 90]]]));
-const shine = phased(curve([[0, 1], [HIT, 1.2], [OPEN, 2.0], [10, 1.1], [12.599, 1], [12.6, 1.9], [13.5, 1], [15.999, 1], [16.0, 1.6], [17.5, .75], [19.399, .8], [19.4, 1], [23.4, 3.2], [24.7, 2.0], [32, 1.9]]), (x, s) => s.id === 'silence' ? .8 : 1.05 + 1.1 * Math.exp(-x / .22), curve([[CUT.wide, 1], [CUT.sign - .002, 1.1], [CUT.sign, 3.2], [CUT.sign + 1.1, 2.0], [DURATION, 1.9]]));
-const wallZoom = phased(() => 1.25, () => 1.7, t => t < CUT.sign ? .8 : mix(.95, .9, (t - CUT.sign) / 5));
+const bright = phased(curve([[0, .5], [2.2, .95], [3.8, 1.0], [6.8, 1.05], [HIT - .02, 1.0], [HIT + .06, 1.75], [HIT + .7, 1.15], [OPEN, 1.25], [12.599, 1], [12.6, 1.6], [13.2, 1.05], [15.999, 1], [16.0, 1.3], [16.6, .9], [17.7, .30], [19.399, .26], [19.4, 1.15], [HIT2 - .02, 1.05], [HIT2 + .08, 1.7], [HIT2 + 1, 1.35], [23.399, 1.35], [23.4, 2.6], [24.3, 1.30], [32, 1.15]]), x => 1.22 + 1.1 * Math.exp(-x / .10), curve([[CUT.goutte, 1.2], [HIT2 - .02, 1.2], [HIT2 + .10, 2.3], [HIT2 + .9, 1.35], [CUT.sign - .002, 1.40], [CUT.sign, 2.6], [CUT.sign + .8, 1.30], [DURATION, 1.15]]));
+const lamp = phased(curve([[0, [-150, 40, 60]], [3.999, [120, 40, 60]], [4.0, [-130, 40, 60]], [HIT, [70, 40, 60]], [OPEN, [-200, 60, 60]], [10.2, [-60, 150, 60]], [12.599, [240, 130, 60]], [12.6, [240, 60, 60]], [13.9, [120, 160, 60]], [15.999, [-220, 140, 60]], [16.0, [-230, 60, 60]], [17.3, [-60, 165, 60]], [19.399, [190, 130, 60]], [19.4, [-200, 60, 90]], [23.399, [200, 120, 90]], [23.4, [-560, 470, 90]], [25.7, [60, 440, 90]], [32, [560, 430, 90]]]), (x, s) => { const k = x / (s.end - s.at), d = s.i % 2 ? 1 : -1; return [d * mix(-.62, .46, 1 - (1 - k) ** 2) * s.box[0], s.box[1] * mix(.55, 1.32, Math.min(1, k * 1.6)), 60]; }, curve([[CUT.goutte, [-200, 60, 90]], [CUT.sign - .002, [200, 120, 90]], [CUT.sign, [-560, 470, 90]], [CUT.sign + 1.8, [60, 440, 90]], [DURATION, [560, 430, 90]]]));
+const shine = phased(curve([[0, 1], [HIT, 1.2], [OPEN, 2.0], [10, 1.1], [12.599, 1], [12.6, 1.9], [13.5, 1], [15.999, 1], [16.0, 1.6], [17.5, .75], [19.399, .8], [19.4, 1], [23.4, 3.2], [24.7, 2.0], [32, 1.9]]), x => 1.05 + 1.1 * Math.exp(-x / .22), curve([[CUT.goutte, 1], [CUT.sign - .002, 1.1], [CUT.sign, 3.2], [CUT.sign + 1.1, 2.0], [DURATION, 1.9]]));
+const wallZoom = phased(() => 1.25, (x, s) => s.crane || s.id === 'mission' ? .8 : 1.7, t => t < CUT.sign ? .8 : mix(.95, .9, (t - CUT.sign) / 5));
 const haze = phased(curve([[0, 3], [3.999, 3], [4.0, 7], [HIT, 7], [10, 3.5], [12.6, 3]]), () => 3, () => 1.5);   // La brume bleue derrière le Mac.
 const outline = curve([[0, 0], [.7, 0], [1.6, 2.6], [3.999, 2.6], [4.0, 1.1], [6.6, .9], [HIT, .5], [HIT + .3, 0], [32, 0]]);   // Le filet de lumière qui dessine l'encoche.
+const spark = t => t < CUT.goutte ? 0 : 1.5 * glide(t, BORN + .1, BORN + .8) * (1 - ease(t, HIT2, HIT2 + .2));   // La goutte, dans le noir, fait briller l'encoche.
+
+// ───────────── Les gestes du trackpad ─────────────
+// Le volume monte sous un doigt, au bord droit ; la luminosité descend sous l'autre, au bord gauche, jusqu'à éteindre l'écran.
+const TAPS = [CUT.touches + 1 / 6, CUT.touches + 1 / 3], loud = t => mix(.28, .92, glide(t, CUT.volume + .10, CUT.volume + .80)), sun = t => mix(.86, 0, slow((t - CUT.nuit - .30) / 1.35) * .5 + .5 * clamp((t - CUT.nuit - .30) / 1.35));
+for (const t of TAPS) cue(t, 'tap');
+// Un cran sous le doigt à chaque huitième de la barre.
+for (const [from, to, v] of [[CUT.volume, CUT.nuit, loud], [CUT.nuit, CUT.goutte, sun]]) for (let t = from + 1 / 240; t < to; t += 1 / 240) if (Math.floor(v(t) * 8) !== Math.floor(v(t - 1 / 240) * 8)) cue(t, 'tick', { v: v(t) });
+cue(BORN, 'born');
+function fingerAt(t) {
+  const id = shot(t)?.id, x = t - (shot(t)?.at ?? 0);
+  if (id === 'touches') { const last = TAPS.findLast(a => t >= a - .03) ?? 1e9; return [-268, 726, ease(t, last - .03, last + .02) * (1 - ease(t, last + .07, last + .13)) * 1.15, t < last ? 0 : 1 - ease(t, last, last + .34)]; }
+  if (id === 'volume') return [292, mix(985, 742, (loud(t) - .28) / .64), ease(x, .0, .10), 0];
+  if (id === 'nuit') return [-292, mix(1000, 742, sun(t) / .86), ease(x, .04, .2) * (1 - ease(x, 1.62, 1.86)), 0];
+  return [0, 0, 0, 0];
+}
+/// L'écran éteint, puis rallumé en onde ; et ce qui reste visible autour de lui.
+const power = t => t < CUT.nuit || t >= CUT.sign ? [1, 0] : t < CUT.goutte ? [(sun(t) / .86) ** 1.3, 0] : [t > HIT2 + 1.1 ? 1 : 0, t > HIT2 ? 40 + 1900 * (1 - (1 - clamp((t - HIT2) / 1.05)) ** 2.2) : 0];
+const night = t => t < CUT.nuit || t >= CUT.sign ? 1 : t < CUT.goutte ? mix(1, 0, glide(t, CUT.nuit + .7, CUT.nuit + 1.85)) : ease(t, HIT2, HIT2 + .5);
+const out = new Track(0).to(CUT.mission - .002, 0, .001, 0).to(CUT.mission, 1, .34, .30).to(CUT.volume - .002, 0, .001, 0).to(CUT.volume + .04, 1, .34, .28).to(CUT.nuit - .002, 0, .001, 0).to(CUT.nuit + .08, 1, .36, .28);
+function haloAt(t) {
+  const id = shot(t)?.id, on = out.at(t);
+  if (id === 'mission') return { halo: [3, clamp(on), 0, mix(.75, 1.5, Math.exp(-(t - CUT.mission) / .25))], haloBox: [735 - 74 + (1 - on) * 190, 9 - (1 - on) * 62, 236, 106], haloCol: TONE.blue, haloDeep: deep(TONE.blue).map(v => v * .45) };
+  if (id === 'volume' || id === 'nuit') { const v = id === 'volume' ? loud(t) : sun(t), c = id === 'volume' ? [.92, .88, 1] : TONE.yellow; return { halo: [id === 'volume' ? 1 : 2, clamp(on), 700 - 440 * v, .35 + .75 * v], haloBox: [735 - 9 + (1 - on) * 80, 478, 124, 300], haloCol: c, haloDeep: c.map(v => v * .07) }; }
+  return { halo: [0, 0, 0, 0], haloBox: [0, 0, 1, 1], haloCol: [1, 1, 1], haloDeep: [0, 0, 0] };
+}
+// Mission Control : cinq fenêtres empilées s'écartent, l'une après l'autre.
+const STACK = [[40, 470, 330, 215], [-60, 430, 360, 230], [90, 520, 300, 200], [-20, 500, 340, 220], [20, 450, 320, 210]], SPREAD = [[-452, 372, 205, 138], [-8, 330, 212, 146], [440, 372, 200, 134], [-236, 690, 196, 128], [228, 690, 206, 134]];
+const winsAt = t => STACK.map((a, i) => { const k = spring(t - CUT.mission - .03 - .028 * i, .46, .24); return a.map((v, j) => mix(v, SPREAD[i][j], k)); });
 
 // ───────────── Le verre ─────────────
 const boxTrack = new Track([179, 32, 10]), inkOn = new Track(.0), wobble = [], rings = [], tint = new Track([.85, .36, .46]);
 boxTrack.to(HIT, PANEL, .01, 0); inkOn.to(HIT + 1.05, .9, .6, 0); wobble.push([HIT, .7], [OPEN - .1, .5]); rings.push([HIT, 1]);
 // À chaque plan, le verre repart de l'encoche et claque à sa taille.
-for (const s of SHOW) { boxTrack.to(s.at - .002, s.amp ? [196, 38, 14] : [330, 108, 33], .001, 0).to(s.at, s.box, .40, .36); tint.to(s.at - .002, s.tint, .001, 0); wobble.push([s.at, s.amp]); rings.push([s.at, s.amp * 1.1]); }
-boxTrack.to(CUT.wide - .002, [179, 32, 10], .001, 0); inkOn.to(CUT.wide - .002, 0, .001, 0); tint.to(CUT.wide - .002, [.85, .36, .46], .001, 0); boxTrack.to(HIT2, PANEL, .01, 0); inkOn.to(HIT2 + .34, .9, .35, 0); wobble.push([HIT2, .6]); rings.push([HIT2, .9]);
+for (const s of SHOW) { boxTrack.to(s.at - .002, s.box[1] > 40 ? [196, 38, 14] : s.box, .001, 0).to(s.at, s.box, .40, .36); tint.to(s.at - .002, s.tint, .001, 0); wobble.push([s.at, s.amp]); rings.push([s.at, s.amp * 1.1]); }
+inkOn.to(CUT.touches - .002, 0, .001, 0); boxTrack.to(CUT.goutte - .002, [179, 32, 10], .001, 0); tint.to(CUT.goutte - .002, [.85, .36, .46], .001, 0); boxTrack.to(HIT2, PANEL, .01, 0); inkOn.to(HIT2 + .46, .9, .35, 0); wobble.push([HIT2, .6]); rings.push([HIT2, .9]);
 const boxAt = t => dropAt(t)?.box ?? boxTrack.at(t);
 const liquidAt = t => wobble.reduce((s, [a, g]) => t < a ? s : s + 4.6 * g * ease(t, a, a + .06) * Math.exp(-(t - a) * 1.9), 0) + .22;
 const ringAt = t => { const r = rings.findLast(([a]) => t >= a); if (!r) return [0, 20, 0, 0]; const x = t - r[0]; return [0, 40, 20 + 430 * x, 70 * r[1] * Math.exp(-x * 1.1) * ease(x, 0, .05)]; };
@@ -110,56 +145,58 @@ const between = (at, end, make, rate = 1) => { const n = layers.length; make(); 
 const soft = (t, a, b, d = .55) => glide(t, a, a + d);
 const music = (from, to) => layer(from + .1, to + .1, 'announce', `<div class="abs" id="cov" style="left:20px;top:42px;width:48px;height:48px;border-radius:11.500px;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,.4)">${coverSvg(0)}<div class="abs" style="inset:0;border-radius:inherit;box-shadow:inset 0 0 0 .6px rgba(255,255,255,.2)"></div></div><div class="abs n" style="left:83px;top:47px">${names(COVERS[0].title, COVERS[0].artist)}</div><div class="abs w" style="right:22px;top:56px">${waveHtml(25, 20, rgb(brightOf(COVERS[0].rgb)))}</div>`,
   (_, l, t) => { const a = soft(t, from + .22, 0), b = soft(t, from + .42, 0), c = soft(t, from + .62, 0); const c0 = l.q('#cov'); c0.style.opacity = a; c0.style.transform = `translateY(${(1 - a) * -10}px) scale(${.86 + .14 * a})`; l.q('.n').style.opacity = b; l.q('.n').style.filter = b < .995 ? `blur(${(1 - b) * 5}px)` : 'none'; l.q('.w').style.opacity = c; drawWave(l.q('.wave'), t * .62, c); }, { enter: 'none' });
-between(0, CUT.message, () => music(OPEN + .05, CUT.message)); between(CUT.wide, CUT.sign, () => { const again = music(HIT2 + .28, CUT.sign + .3).el; again.innerHTML = again.innerHTML.replace(/(id="|url\((?:&quot;|")?#)(?!cov")/g, '$1b'); });
+between(0, CUT.message, () => music(OPEN + .05, CUT.message)); between(CUT.goutte, CUT.sign, () => { const again = music(HIT2 + .40, CUT.sign + .3).el; again.innerHTML = again.innerHTML.replace(/(id="|url\((?:&quot;|")?#)(?!cov")/g, '$1b'); });
 const bubble = `<svg viewBox="0 0 60 60" width="40" height="40" style="display:block"><defs><linearGradient id="gm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cf07a"/><stop offset="1" stop-color="#23b53c"/></linearGradient></defs><rect width="60" height="60" rx="14.500" fill="url(#gm)"/><path d="M30 12c-11.600 0-21 7.300-21 16.300 0 5.300 3.200 9.900 8.200 12.900-.3 2.200-1.500 4.200-3.400 5.800 3.800-.2 7-1.500 9.300-3.500 2.200.6 4.500.9 6.900.9 11.600 0 21-7.200 21-16.100S41.600 12 30 12Z" fill="#fff"/></svg>`;
 const show = (l, q, a) => { const e = l.q(q); e.style.opacity = a; e.style.filter = a < .995 ? `blur(${((1 - a) * 5).toFixed(2)}px)` : 'none'; };
 const quick = (t, at, d = .22) => outCubic((t - at) / d);
 between(CUT.message, CUT.casque, () => layer(CUT.message, CUT.casque + 1, 'message', `<div class="abs m" style="left:23px;top:49px">${bubble}</div><div class="abs n" style="left:79px;right:22px;top:48px;text-shadow:0 1px 3px rgba(0,0,0,.3)"><div class="row t" style="justify-content:space-between"><span style="font-size:15px;font-weight:600">Camille</span><span style="font-size:11px;font-weight:500;color:rgba(255,255,255,.6)">Messages</span></div><div class="t" style="font-size:13px;font-weight:500;color:rgba(255,255,255,.84);margin-top:3px">Tu regardes la lune, toi aussi ?</div></div>`,
   (_, l, t) => { const a = quick(t, CUT.message + .06); show(l, '.m', a); l.q('.m').style.transform = `scale(${.7 + .3 * spring(t - CUT.message - .06, .36, .4)})`; show(l, '.n', quick(t, CUT.message + .15)); }, { enter: 'none' }));
 between(CUT.casque, CUT.charge, () => arrival(CUT.casque - .10, CUT.charge + 1, { title: 'AirPods Pro', value: 'Connecté', ic: 'airpods', color: [.40, .72, 1], level: .78 }), 2.1);
-between(CUT.charge, CUT.volume, () => arrival(CUT.charge - .10, CUT.volume + 1, { title: 'En charge', value: 'Chargeur 30 W', color: [.34, .90, .50], charger: true, level: .73 }), 2.1);
-const steps = (at, from, by) => { const k = new Track(from); for (let i = 0; i < 4; i++) k.to(at + .04 + i * .0833, from + by * (i + 1), .14, .1); return k; };
-between(CUT.volume, CUT.lumiere, () => levelLayer(CUT.volume - .16, CUT.lumiere + 1, 'volume', steps(CUT.volume, .25, .125)));
-between(CUT.lumiere, CUT.minuteur, () => levelLayer(CUT.lumiere - .16, CUT.minuteur + 1, 'brightness', steps(CUT.lumiere, .38, .125)));
-const dialled = (from, to, tone, ic, label, value, part, slowly) => between(from, to, () => layer(from, to + 1, [340, 112], `<div class="abs m" style="left:26px;top:43px">${ring(50, 4, rgb(tone), icon(ic, 21, rgb(tone)))}</div><div class="abs n" style="left:94px;top:42px"><div class="num c" style="font-size:31px;font-weight:400;line-height:1.1"></div><div class="t" style="font-size:12px;font-weight:500;color:rgba(255,255,255,.66);margin-top:1px">${label}</div></div>`,
-  (_, l, t) => { show(l, '.m', quick(t, from + .04 * slowly)); setRing(l.q('.ring'), part(t - from)); show(l, '.n', quick(t, from + .09 * slowly, .20 * slowly)); l.q('.c').textContent = value(t - from); }, { enter: 'none' }));
-dialled(CUT.minuteur, CUT.silence, TONE.timer, 'timer', 'Minuteur', x => clock(300 - Math.floor(x * 24)), x => 1 - .55 * x, 1);
-dialled(CUT.silence, CUT.wide, TONE.focus, 'moon', 'Rien ne vous dérange', x => clock(1500 - (x > .6 ? 1 : 0)), x => .97 * glide(x, .05, .7), 2);
+between(CUT.charge, CUT.touches, () => arrival(CUT.charge - .10, CUT.touches + 1, { title: 'En charge', value: 'Chargeur 30 W', color: [.34, .90, .50], charger: true, level: .73 }), 2.1);
+// Le nom du geste et les barres debout, posés sur le verre qui sort du bord.
+between(CUT.mission, CUT.volume, () => layer(CUT.mission, CUT.volume + 1, [190, 62], `<div class="abs row t" style="inset:0;padding:0 18px;gap:10px;font-size:14.500px;font-weight:600;text-shadow:0 0 5px rgba(0,0,0,.5)"><div style="width:28px">${icon('mission', 26, rgb(brightOf(TONE.blue)))}</div>Mission Control</div>`,
+  (_, l, t) => { const on = out.at(t); l.el.style.left = -735 - (1 - on) * 190 + 'px'; l.el.style.top = -(1 - on) * 62 + 'px'; l.el.style.opacity = clamp((on - .5) / .4); }, { host: '#free', enter: 'none' }));
+const upright = (id, next, value, right, symbol, color) => between(CUT[id], CUT[next], () => layer(CUT[id], CUT[next] + 1, [71, 300], `<div class="abs col" style="inset:22px 0;align-items:center;gap:12px;text-shadow:0 0 4px rgba(0,0,0,.4)"><div class="num v" style="font-size:17px;font-weight:600"></div><div style="position:relative;flex:1;width:12px;border-radius:6px;background:rgba(255,255,255,.18)"><div class="abs f" style="left:0;bottom:0;width:12px;border-radius:6px;background:${color};box-shadow:0 0 18px ${color}"></div></div>${symbol}</div>`,
+  (_, l, t) => { const on = out.at(t), v = value(t); l.el.style.left = (right ? 735 - 71 + (1 - on) * 80 : -735 - (1 - on) * 80) + 'px'; l.el.style.top = 478 - 150 + 'px'; l.el.style.opacity = clamp((on - .5) / .4); l.q('.v').textContent = Math.round(v * 100); l.q('.f').style.height = v * 100 + '%'; l.all('[data-w]').forEach(e => e.style.opacity = v > +e.dataset.w / 3 ? 1 : .3); }, { host: '#free', enter: 'none' }));
+upright('volume', 'nuit', loud, true, speaker(22), '#fff'); upright('nuit', 'goutte', sun, false, icon('sun', 24, rgb(TONE.yellow)), rgb(TONE.yellow));
 // ───────────── Les mots ─────────────
 const words = [];
 function say(from, to, text, { x = null, y = 672, size = 50, color = 'rgba(255,255,255,.95)', weight = 500, spacing = -.022, quick = .55, out = .28 } = {}) { const el = document.createElement('div'); el.className = 'cap'; el.style.cssText = `top:${y - size / 2}px;font-size:${size}px;font-weight:${weight};color:${color};${x === null ? '' : `left:${x}px;width:auto;text-align:left;white-space:pre;line-height:1.16;`}`; el.textContent = text; $('#text').append(el); words.push({ from, to, el, spacing, quick, out }); }
 say(1.2, 3.9, 'Vous ne la\nregardiez plus.', { x: 190, y: 402, size: 58 }); say(4.7, 6.45, 'Regardez.', { x: 190, y: 402, size: 58 });
 say(9.75, CUT.message, 'La musique.', { out: .03 });
-for (const [id, text] of [['message', 'Un message.'], ['casque', 'Vos écouteurs.'], ['charge', 'La charge.'], ['volume', 'Le son.'], ['lumiere', 'La lumière.'], ['minuteur', 'Le temps.'], ['silence', 'Le silence.']]) { const s = SHOW.find(s => s.id === id), long = s.end - s.at > .8; say(s.at + (long ? .06 : 0), s.end, text, { quick: long ? .24 : .10, out: .03 }); }
-say(HIT2 + .20, CUT.sign, 'Du verre.\nDe la lumière.', { x: 1330, y: 402, size: 58, quick: .32, out: .03 });
-say(CUT.sign + 1.0, 23.4, 'Votre encoche prend vie.', { y: 610, size: 42, color: 'rgba(255,255,255,.92)', quick: .6 });
-say(CUT.sign + 1.5, 23.4, 'Projet indépendant, sans lien avec Apple. Images recréées d’après l’app.', { y: 752, size: 16, weight: 400, color: 'rgba(255,255,255,.45)', spacing: 0, quick: .6 });
+for (const [id, text] of [['message', 'Un message.'], ['casque', 'Vos écouteurs.'], ['charge', 'La charge.']]) { const s = SHOW.find(s => s.id === id); say(s.at + .06, s.end, text, { quick: .24, out: .03 }); }
+say(CUT.touches + .02, CUT.volume, 'Deux touches.', { x: 150, y: 402, size: 58, quick: .16, out: .03 });
+say(CUT.volume + .06, CUT.nuit, 'Un doigt.', { x: 1470, y: 300, size: 58, quick: .24, out: .03 });
+say(CUT.nuit + .10, CUT.nuit + 1.80, 'Et la nuit tombe.', { x: 150, y: 300, size: 58, quick: .3, out: .5 });
+say(HIT2 + .62, CUT.sign, 'Du verre.\nDe la lumière.', { x: 1330, y: 402, size: 58, quick: .32, out: .03 });
+say(CUT.sign + 1.0, 26.9, 'Votre encoche prend vie.', { y: 610, size: 42, color: 'rgba(255,255,255,.92)', quick: .6 });
+say(CUT.sign + 1.5, 26.9, 'Projet indépendant, sans lien avec Apple. Images recréées d’après l’app.', { y: 752, size: 16, weight: 400, color: 'rgba(255,255,255,.45)', spacing: 0, quick: .6 });
 function drawWords(t) { for (const w of words) { const on = t > w.from && t < w.to; w.el.style.display = on ? 'block' : 'none'; if (!on) continue; const a = glide(t, w.from, w.from + w.quick), z = glide(t, w.to - w.out, w.to); w.el.style.opacity = a * (1 - z); const b = (1 - a) * 10 + z * 5; w.el.style.filter = b > .05 ? `blur(${b.toFixed(2)}px)` : 'none'; w.el.style.letterSpacing = (w.spacing + (1 - a) * .04 + .010 * clamp((t - w.from) / (w.to - w.from))).toFixed(4) + 'em'; } }
 
 // ───────────── L'image ─────────────
-const veil = curve([[0, 1], [.25, 1], [1.5, 0], [22.7, 0], [23.7, 1], [DURATION, 1]]);
+const veil = curve([[0, 1], [.25, 1], [1.5, 0], [26.2, 0], [27.2, 1], [DURATION, 1]]);
 const OPT = { ...LOGO, weight: 25 }, world = new Verre($('#gl'), OPT); let lens, prog;
 const motion = (T, open) => [0, open];   // Le flou de mouvement est dans l'image elle-même : plusieurs prises par obturateur.
 const FRONT = { x: 0, y: 470, s: 1 };
 /// Le Mac, dans une cible. front : son écran seul, vu de face ; c'est ce que la goutte réfracte.
 function screenAt(t, target, jit, front) {
-  const e = front ? null : eyeAt(t), c = front ? camera(FRONT, 1600, 1060) : e, [w, h, r] = boxAt(t), p = palette(t), last = t >= CUT.sign, take = t >= CUT.take && t < CUT.message, wide = !take && !last && e?.s < 1, body = !last && t < CUT.message || wide, wet = dropAt(t)?.foot;
-  world.into(target, { R: [target.w, target.h], jit, C: c.C, X: c.X, Y: c.Y, Z: c.Z, F: c.F * target.w / (front ? 1600 : W), T: t * 1.7 + 8 + (shot(t)?.i ?? 0) * 7, tilt: c.tilt, 'P[0]': [0, 1, 2, 3, 1, 0, 1].map(i => p.slice(i * 3, i * 3 + 3)), bright: Math.max(0, bright(t)), dusk: front || body ? 0 : last ? .25 : .55, wz: wallZoom(t), aura: front ? 0 : body ? haze(t) : 0, sweep: outline(t),
-    box: [w, h, r, 0], glassOn: last ? 0 : wet ? clamp((t - (take ? HIT : HIT2)) / .05) : 1, tint: tint.at(t), halo: [0, 0, 0, 0], finger: [0, 0, 0, 0], keys: body ? .9 : 0, deckOn: !front && body ? 1 : 0, focus: front ? 1e4 : e.near, lens: wide ? 1.6 : take ? 2.4 : 1.9,
+  const e = front ? null : eyeAt(t), c = front ? camera(FRONT, 1600, 1060) : e, [w, h, r] = boxAt(t), p = palette(t), last = t >= CUT.sign, now = shot(t), take = t >= CUT.take && t < CUT.message, wide = !take && !last && (now ? now.crane : true), body = !last && t < CUT.message || wide, wet = dropAt(t)?.foot;
+  world.into(target, { R: [target.w, target.h], jit, C: c.C, X: c.X, Y: c.Y, Z: c.Z, F: c.F * target.w / (front ? 1600 : W), T: t * 1.7 + 8 + (now?.i ?? 0) * 7, power: power(t), night: night(t), 'wins[0]': winsAt(t), winOn: now?.id === 'mission' ? 1 : 0, ...haloAt(t), tilt: c.tilt, 'P[0]': [0, 1, 2, 3, 1, 0, 1].map(i => p.slice(i * 3, i * 3 + 3)), bright: Math.max(0, bright(t)), dusk: front || body ? 0 : last ? .25 : now?.id === 'mission' ? .30 : .55, wz: wallZoom(t), aura: front ? 0 : body ? haze(t) * night(t) : 0, sweep: outline(t) + spark(t),
+    box: [w, h, r, 0], glassOn: last ? 0 : wet ? clamp((t - (take ? HIT : HIT2)) / .05) : 1, tint: tint.at(t), finger: fingerAt(t), keys: body ? .9 : 0, deckOn: !front && body ? 1 : 0, focus: front ? 1e4 : e.near, lens: now?.lens ?? (wide ? 1.6 : take ? 2.4 : 1.9),
     ring: last ? [0, 480, 330 + 900 * (t - CUT.sign), 46 * Math.exp(-(t - CUT.sign) * 1.3)] : ringAt(t), drop: [0, 14, 0, 30], lamp: lamp(t), liquid: liquidAt(t), inkOn: clamp(inkOn.at(t)), bevel: 19, shine: shine(t), signOn: last ? .25 + .75 * ease(t, CUT.sign - .1, CUT.sign + .9) : 0, sign: [0, 480, .66, OPT.weight], signSize: world.sign.size });
 }
 function shoot(t, to, jit, i, n) {
   const d = dropAt(t); if (!d) return screenAt(t, to, jit);
   screenAt(t, lens.plate, jit); if (!i) screenAt(t, lens.front, [0, 0], true);
-  const e = eyeAt(t); lens.run(prog, to, { ball: [0, 0, 1, 0], hang: [0, 1, 0, 0], foot: [1, 1, 1, 0], s: 0, high: 0, calm: 0, drops: spray(0), haze: haze(t) / 7, glow: add([0, 0, 0], add(palette(t).slice(3, 6), palette(t).slice(6, 9), .22), bright(t)), ...d, ...around(d), foot: d.foot ?? [1, 1, 1, 0], hang: [...(d.hang ?? [0, 1, 0]), 0], R: [to.w, to.h], jit, tilt: e.tilt, C: e.C, X: e.X, Y: e.Y, Z: e.Z, F: e.F * to.w / W, O, U, spot: SPOT, focus: e.near, lens: 2.4, turn: t < CUT.wide ? mix(-.75, .35, (t - CUT.take) / 4) : -.25, T: t, ior: n > 1 ? .034 * ((i * .618 + .5) % 1 - .5) : 0 }, { A: lens.plate, M: lens.front });
+  const e = eyeAt(t); lens.run(prog, to, { ball: [0, 0, 1, 0], hang: [0, 1, 0, 0], foot: [1, 1, 1, 0], s: 0, high: 0, calm: 0, drops: spray(0), haze: haze(t) / 7, glow: add([0, 0, 0], add(palette(t).slice(3, 6), palette(t).slice(6, 9), .22), bright(t) * Math.max(power(t)[0], ease(power(t)[1], 0, 800))), lumen: 1, ...d, ...around(d), foot: d.foot ?? [1, 1, 1, 0], hang: [...(d.hang ?? [0, 1, 0]), 0], R: [to.w, to.h], jit, tilt: e.tilt, C: e.C, X: e.X, Y: e.Y, Z: e.Z, F: e.F * to.w / W, O, U, spot: SPOT, focus: e.near, lens: 2.4, turn: t < CUT.goutte ? mix(-.75, .35, (t - CUT.take) / 4) : -.25, T: t, ior: n > 1 ? .034 * ((i * .618 + .5) % 1 - .5) : 0 }, { A: lens.plate, M: lens.front });
 }
 function seek(t) {
   const cut = Object.values(CUT).findLast(c => t >= c - 1e-6), next = Object.values(CUT).find(c => c > t + 1e-6) ?? DURATION, open = Math.min(SHUTTER, next - t - 4e-3), frame = Math.round(t * FPS), take = t >= CUT.take && t < CUT.message, wet = dropAt(t), fast = t - cut < .9 || (take && t > SNAP + .7 && t < HIT + .5) || (t > HIT2 - .7 && t < HIT2 + .5 && t < CUT.sign);
-  const n = fast ? 8 : wet ? 6 : 3; lens.expose(n, lens.sharp, (i, to, jit) => shoot(t + open * i / Math.max(1, n - 1), to, jit, i, n));
-  lens.develop(lens.scene, { fade: 1 - veil(t), frame, soft: wet ? .8 : 0, ...(take ? { blur: mix(18, 11, glide(t, OPEN - .3, OPEN + .6)), streak: .6, bloom: 1 } : t >= CUT.sign ? { blur: 6, streak: .5, bloom: 1 } : t >= CUT.wide || t < CUT.take ? { blur: 12, streak: .6, bloom: 1.25 } : { blur: 11, streak: .55, bloom: 1 }) });
+  const n = (t >= CUT.mission && t < CUT.mission + .34) || (t > HIT2 + .1 && t < HIT2 + .62) ? 14 : fast ? 8 : wet ? 6 : 3; lens.expose(n, lens.sharp, (i, to, jit) => shoot(t + open * i / Math.max(1, n - 1), to, jit, i, n));
+  lens.develop(lens.scene, { fade: 1 - veil(t), frame, soft: wet ? .8 : 0, ...(take ? { blur: mix(18, 11, glide(t, OPEN - .3, OPEN + .6)), streak: .6, bloom: 1 } : t >= CUT.sign ? { blur: 6, streak: .5, bloom: 1 } : t >= CUT.goutte || t < CUT.take ? { blur: 12, streak: .6, bloom: 1.25 } : { blur: 11, streak: .55, bloom: 1 }) });
   const flat = t >= OPEN && t < CUT.sign; $('#ui').style.display = flat ? 'block' : 'none';
   if (flat) { const [w, h, r] = boxAt(t); $('#ui').style.transform = eyeAt(t + open / 2).css(1); $('#clip').style.cssText = `left:${-w / 2}px;width:${w}px;height:${Math.max(h, 0)}px;border-radius:0 0 ${r}px ${r}px`; }
   drawLayers(t); for (const l of layers) if (t < l.at || t >= l.end) l.el.style.display = 'none';
-  drawWords(t); $('#veil').style.display = 'none'; for (const e of ['#text', '#ui']) $(e).style.opacity = 1 - veil(t);
+  drawWords(t); $('#veil').style.display = 'none'; for (const e of ['#text', '#ui']) $(e).style.opacity = (1 - veil(t)) * (e === '#ui' && t >= CUT.nuit && t < CUT.goutte ? power(t)[0] : 1);
 }
 function ready(scale) { const c = $('#gl'); c.width = Math.round(W * scale); c.height = Math.round(H * scale); lens = new Optique(world.g, c.width, c.height); prog = lens.program(GOUTTE); return document.fonts.ready.then(() => { seek(11); seek(0); return { duration: DURATION, cues: CUES.sort((a, b) => a.t - b.t) }; }); }

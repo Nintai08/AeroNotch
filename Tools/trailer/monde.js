@@ -259,7 +259,7 @@ class World {
   set(name, v) {
     const g = this.g, l = this.loc[name] ??= g.getUniformLocation(this.p, name);
     if (typeof v === 'number') g.uniform1f(l, v);
-    else if (Array.isArray(v[0])) g.uniform3fv(l, new Float32Array(v.flat()));
+    else if (Array.isArray(v[0])) g['uniform' + v[0].length + 'fv'](l, new Float32Array(v.flat()));
     else g['uniform' + v.length + 'fv'](l, new Float32Array(v));
   }
   draw(u) { for (const k in u) this.set(k, u[k]); this.g.viewport(0, 0, this.g.canvas.width, this.g.canvas.height); this.g.drawArrays(this.g.TRIANGLES, 0, 3); }

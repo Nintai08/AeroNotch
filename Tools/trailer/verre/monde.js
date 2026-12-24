@@ -2,7 +2,7 @@
 // et un verre plus épais : une goutte qui pend de l'encoche, un panneau, et le nom de l'app.
 const swap = (src, name, body) => { const a = src.search(new RegExp(`\\n(vec3|vec4|float) ${name}\\(`)), b = src.indexOf('\n}', a); if (a < 0) throw new Error(name); return src.slice(0, a) + '\n' + body.trim() + src.slice(b + 2); };
 // L'image sort en lumière brute, avec sa distance au plan de netteté : l'objectif (optique.js) fait le reste.
-let VERRE = FRAG.replace('    // Un grain invisible', '    float zz = tl > 0.0 && tl < 1e5 ? tl : focus * 2.0; if (deckOn > 0.5 && td > 0.0 && qd.y > 0.0) zz = td; o = vec4(min(c, vec3(7.0)), clamp(zz / focus - 1.0, -1.0, 1.0) * lens); return;\n    // Un grain invisible').replace('gl_FragCoord.xy - R * 0.5;', 'gl_FragCoord.xy - R * 0.5 + jit;').replace('uniform float bright,', 'uniform vec2 jit; uniform float focus, lens; uniform vec4 ring, drop, sign; uniform vec3 lamp; uniform float liquid, inkOn, bevel, signOn, shine; uniform vec2 signSize; uniform sampler2D signTex;\nuniform float bright,');
+let VERRE = FRAG.replace('    // Un grain invisible', '    float zz = tl > 0.0 && tl < 1e5 ? tl : focus * 2.0; if (deckOn > 0.5 && td > 0.0 && qd.y > 0.0) zz = td; o = vec4(min(c, vec3(7.0)), clamp(zz / focus - 1.0, -1.0, 1.0) * lens); return;\n    // Un grain invisible').replace('gl_FragCoord.xy - R * 0.5;', 'gl_FragCoord.xy - R * 0.5 + jit;').replace('uniform float bright,', 'uniform vec2 jit; uniform float focus, lens; uniform vec4 ring, drop, sign; uniform vec3 lamp; uniform float liquid, inkOn, bevel, signOn, shine, night; uniform vec2 power; uniform vec4 wins[5]; uniform float winOn; uniform vec2 signSize; uniform sampler2D signTex;\nuniform float bright,');
 
 VERRE = swap(VERRE, 'wall', `
 vec3 wall(vec2 p) {
@@ -75,8 +75,51 @@ vec3 island(vec2 p, vec3 c, float aa) {
     }
     return c;
 }`);
+// Ce que fait un geste du trackpad : une lumière sort du bord de l'écran, un verre avec elle. halo = genre (1 à droite, 2 à gauche, 3 le coin), présence, position, force.
+// Et Mission Control : les fenêtres, en verre dépoli, s'écartent.
 VERRE = swap(VERRE, 'gesture', `
+vec3 panes(vec2 p, vec3 c, float aa) {
+    if (winOn < 0.001) return c;
+    for (int i = 0; i < 5; i++) {
+        vec2 q = p - wins[i].xy, b = wins[i].zw; float g = rbox(q, b, 20.0, 2.4);
+        c *= 1.0 - 0.42 * winOn * exp(-max(g, 0.0) / 34.0);
+        if (g > 2.0) continue;
+        vec2 e = vec2(2.0, 0.0), n = vec2(rbox(q + e.xy, b, 20.0, 2.4) - rbox(q - e.xy, b, 20.0, 2.4), rbox(q + e.yx, b, 20.0, 2.4) - rbox(q - e.yx, b, 20.0, 2.4)) / 4.0 + 1e-6;
+        vec3 tone = i == 0 ? P[2] : i == 1 ? P[3] : i == 2 ? P[1] * 3.0 : i == 3 ? P[2].bgr : P[3].grb, s = glass(p, n, g, 15.0, aa), milk = (0.20 + 0.26 * sat(0.5 - q.y / b.y * 0.5)) * mix(vec3(0.62, 0.68, 0.86), tone, 0.60);
+        s = mix(s, milk * bright, 0.80 * smoothstep(-1.0, -13.0, g));
+        // Trois boutons, un titre, quelques lignes : juste assez pour qu'on lise une fenêtre.
+        vec2 k = q + b; for (int j = 0; j < 3; j++) s += (j == 0 ? vec3(0.9, 0.25, 0.22) : j == 1 ? vec3(0.9, 0.62, 0.16) : vec3(0.22, 0.72, 0.30)) * 0.8 * cover(length(k - vec2(24.0 + 17.0 * float(j), 22.0)) - 5.0, aa);
+        for (int j = 0; j < 4; j++) { float w = b.x * (j == 0 ? 0.42 : 0.80 - 0.13 * float((j * 3 + i) % 4)), h = j == 0 ? 7.0 : 4.0, y = j == 0 ? 62.0 : 72.0 + 27.0 * float(j); if (y < b.y * 2.0 - 22.0) s += (j == 0 ? 0.62 : 0.24) * cover(rbox(k - vec2(26.0 + w, y), vec2(w, h), h, 2.0), aa); }
+        c = mix(c, s, cover(g, aa) * winOn);
+    }
+    return c;
+}
+vec3 border(vec2 p, vec3 c, float aa) {
+    float kind = halo.x, on = halo.y;
+    if (kind < 0.5 || on < 0.001) return c;
+    vec2 q = p; if (kind > 1.5) q.x = -q.x;   // Tout est écrit pour la droite.
+    if (kind < 2.5) {
+        vec2 d = q - vec2(735.0, halo.z); float f = halo.w * sat(on), e = length(d / vec2(250.0, 380.0));
+        c = mix(c, haloCol, f * 0.62 * pow(sat(1.0 - e), 1.7));
+        c += haloCol * f * (0.95 * gauss(d.x, 17.0) + 2.6 * gauss(d.x, 3.2)) * smoothstep(300.0, 20.0, abs(d.y));
+    } else {
+        vec2 d = vec2(735.0 - q.x, p.y); float reach = mix(0.3, 1.0, sat(on)), a = smoothstep(620.0 * reach, 0.0, d.x), b = smoothstep(480.0 * reach, 0.0, d.y);
+        c = mix(c, haloCol, sat(on) * halo.w * 0.80 * pow(sat(1.0 - length(d) / (420.0 * reach)), 1.8));
+        c += sat(on) * halo.w * (haloCol * 0.9 * (a * gauss(d.y, 16.0) + b * gauss(d.x, 16.0)) + 2.2 * (a * a * gauss(d.y, 3.0) + b * b * gauss(d.x, 3.0)));
+    }
+    vec2 b = haloBox.zw * 0.5, m = haloBox.xy, e = vec2(2.0, 0.0); float r = 31.0, g = rbox(q - m, b, r, 2.35);
+    c *= 1.0 - 0.30 * sat(on) * exp(-max(g, 0.0) / 24.0);
+    if (g < 2.0) {
+        vec2 n = vec2(rbox(q - m + e.xy, b, r, 2.35) - rbox(q - m - e.xy, b, r, 2.35), rbox(q - m + e.yx, b, r, 2.35) - rbox(q - m - e.yx, b, r, 2.35)) / 4.0 + 1e-6; if (kind > 1.5) n.x = -n.x;
+        vec3 s = glass(p, n, g, 17.0, aa);
+        s = mix(s, haloDeep, 0.66 * smoothstep(0.0, -20.0, g));
+        s += haloCol * 0.26 * halo.w * exp(-dot((q - vec2(735.0, kind < 2.5 ? halo.z : 0.0)) / vec2(70.0, 130.0), (q - vec2(735.0, kind < 2.5 ? halo.z : 0.0)) / vec2(70.0, 130.0)));
+        c = mix(c, s, cover(g, aa) * sat(on * 3.0));
+    }
+    return c;
+}
 vec3 gesture(vec2 p, vec3 c, float aa) {   // Le nom, en verre lui aussi. Chaque trait gonfle depuis son milieu, de gauche à droite.
+    c = border(p, c, aa);
     if (signOn < 0.001) return c;
     vec2 q = (p - sign.xy) / sign.z, uv = q / signSize + 0.5;
     if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return c;
@@ -90,6 +133,15 @@ vec3 gesture(vec2 p, vec3 c, float aa) {   // Le nom, en verre lui aussi. Chaque
     return c;
 }`);
 VERRE = VERRE.replace('* sweep * edge *', '* sweep * 0.10 * edge *').replace('(0.25 + 0.75 * gauss(p.x - (sin(T * 0.9 - 1.5) * 150.0), 70.0))', '(0.03 + 1.25 * gauss(p.x - lamp.x, 34.0))');
+
+// L'écran s'éteint (power.x), et se rallume en onde depuis l'encoche (power.y : le rayon déjà éclairé). night : tout ce qui n'est pas l'écran.
+const lit = (src, a, b) => { if (src.split(a).length !== 2) throw new Error(a); return src.replace(a, b); };
+VERRE = lit(VERRE, '        s = island(p, s, aa);', '        s = panes(p, s, aa);\n        s = island(p, s, aa);');
+VERRE = lit(VERRE, '        s = gesture(p, s, aa);', '        s = gesture(p, s, aa);\n        if (power.x < 1.0) { float far = power.y - length(p - vec2(0.0, 40.0)); s *= power.x + (1.0 - power.x) * smoothstep(0.0, 300.0, far) * (1.0 + 1.3 * step(1.0, power.y) * gauss(far - 170.0, 110.0)); }');
+VERRE = lit(VERRE, '    float sd = rbox(p - vec2(0.0, 478.0)', '    c *= night;\n    float sd = rbox(p - vec2(0.0, 478.0)');
+VERRE = lit(VERRE, '* 0.35) * bright;', '* 0.35) * bright * max(power.x, smoothstep(100.0, 1300.0, power.y));');
+VERRE = lit(VERRE, '    // Le doigt, une lumière posée sur le trackpad.', '    c *= night;\n    // Le doigt, une lumière posée sur le trackpad.');
+VERRE = lit(VERRE, '* smoothstep(757.0, 690.0, abs(pf.x)) + vec3(0.12) * gauss(y, 0.05);', '* smoothstep(757.0, 690.0, abs(pf.x)) + vec3(0.12) * gauss(y, 0.05); c *= night;');
 
 /// Le nom, en champ de distances : à chaque point, la distance au bord du trait le plus proche. C'est ce qui donne son relief au verre.
 /// Les bouts sont ronds, comme ceux d'un liquide, et deux traits qui se touchent se fondent.
