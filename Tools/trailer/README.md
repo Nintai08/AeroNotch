@@ -25,6 +25,8 @@ L'interface est **recréée** d'après le code Swift, pas filmée : si l'app cha
 
 ## « La goutte », dans `verre/`
 
+**[Voir le film](../../docs/video/AeroNotch-goutte.mp4)** (version légère, 1920 × 804). Sons : Salamander Grand Piano d'Alexander Holm et tonejs-instruments (CC BY 3.0, modifiés), Sonic Pi / Freesound (CC0), ion.sound et Tuna (MIT) ; le détail est dans [SONS.md](verre/SONS.md).
+
 26 secondes, 2560 × 1072 (cinémascope), 24 images par seconde. Tout se passe devant le Mac : une goutte pend au-dessus de l'encoche, tombe dessus, et sa couronne se couche pour devenir la barre, sans coupe. Ensuite, le film a un tempo (120 battements par minute) : chaque coupe tombe sur un temps. Puis les gestes du trackpad prennent la main : deux touches ouvrent Mission Control, un doigt monte le volume (celui du film aussi), un autre baisse la luminosité jusqu'au noir. Une dernière goutte apparaît, tombe au milieu de l'écran, le rallume, et le nom naît de l'impact, sans coupe jusqu'à la fin.
 
 ```bash
