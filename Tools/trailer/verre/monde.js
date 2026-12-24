@@ -1,7 +1,8 @@
 // Le même Mac que dans ../monde.js, avec un autre fond (des plis de lumière, pour que le verre ait quelque chose à tordre)
 // et un verre plus épais : une goutte qui pend de l'encoche, un panneau, et le nom de l'app.
 const swap = (src, name, body) => { const a = src.search(new RegExp(`\\n(vec3|vec4|float) ${name}\\(`)), b = src.indexOf('\n}', a); if (a < 0) throw new Error(name); return src.slice(0, a) + '\n' + body.trim() + src.slice(b + 2); };
-let VERRE = FRAG.replace('uniform float bright,', 'uniform vec4 ring, drop, sign; uniform vec3 lamp; uniform float liquid, inkOn, bevel, signOn, shine; uniform vec2 signSize; uniform sampler2D signTex;\nuniform float bright,');
+// Le fondu au noir se fait ici, avant le grain : un voile posé par la page arrondirait toute l'image d'un demi-niveau.
+let VERRE = FRAG.replace('o = vec4(c + ', 'o = vec4(c * fade + ').replace('uniform float bright,', 'uniform float fade; uniform vec4 ring, drop, sign; uniform vec3 lamp; uniform float liquid, inkOn, bevel, signOn, shine; uniform vec2 signSize; uniform sampler2D signTex;\nuniform float bright,');
 
 VERRE = swap(VERRE, 'wall', `
 vec3 wall(vec2 p) {

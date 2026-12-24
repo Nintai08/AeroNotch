@@ -65,10 +65,10 @@ const OPT = { ...LOGO, weight: 25 }, world = new Verre($('#gl'), OPT);
 const motion = (T, open) => [0, open];   // Tout est assez lent pour se passer de flou.
 function seek(t) {
   const v = viewAt(t), c = camera(v, W, H), gl = $('#gl'), px = gl.width / W, [w, h, r] = boxTrack.at(t), p = palette(t), wide = v.s < 1.2, last = t >= 58.2;
-  world.draw({ R: [gl.width, gl.height], C: c.C, X: c.X, Y: c.Y, Z: c.Z, F: c.F * px, T: t, tilt: c.tilt, 'P[0]': [0, 1, 2, 3, 1, 0, 1].map(i => p.slice(i * 3, i * 3 + 3)), bright: Math.max(0, bright(t)), dusk: last ? .25 : wide ? 0 : .72, wz: wallZoom(t), aura: wide ? .5 : 0, sweep: thread(t),
+  world.draw({ R: [gl.width, gl.height], C: c.C, X: c.X, Y: c.Y, Z: c.Z, F: c.F * px, T: t, tilt: c.tilt, 'P[0]': [0, 1, 2, 3, 1, 0, 1].map(i => p.slice(i * 3, i * 3 + 3)), fade: 1 - veil(t), bright: Math.max(0, bright(t)), dusk: last ? .25 : wide ? 0 : .72, wz: wallZoom(t), aura: wide ? .5 : 0, sweep: thread(t),
     box: [w, h, r, 0], glassOn: t > 9.3 && t < 51.4 ? 1 : 0, tint: tint.at(t), halo: [0, 0, 0, 0], finger: [0, 0, 0, 0], keys: wide ? .35 : 0, deckOn: wide ? 1 : 0,
     ring: ringAt(t), drop: drop(t), lamp: lamp(t), liquid: liquidAt(t), inkOn: clamp(inkOn.at(t)), bevel: mix(24, 19, glide(t, 17, 18.4)), shine: shine(t), signOn: last ? glide(t, 58.9, 63.2) : 0, sign: [0, 480, .66, OPT.weight], signSize: world.sign.size });
   $('#ui').style.display = wide || last ? 'none' : 'block'; $('#ui').style.transform = c.css(1); $('#clip').style.cssText = `left:${-w / 2}px;width:${w}px;height:${Math.max(h, 0)}px;border-radius:0 0 ${r}px ${r}px`;
-  drawLayers(t); drawWords(t); $('#veil').style.opacity = veil(t); $('#veil').style.display = veil(t) > .001 ? 'block' : 'none';
+  drawLayers(t); drawWords(t); $('#veil').style.display = 'none'; for (const e of ['#text', '#ui']) $(e).style.opacity = 1 - veil(t);
 }
 function ready(scale) { const c = $('#gl'); c.width = Math.round(W * scale); c.height = Math.round(H * scale); return document.fonts.ready.then(() => { seek(26); seek(0); return { duration: DURATION, cues: CUES.sort((a, b) => a.t - b.t) }; }); }

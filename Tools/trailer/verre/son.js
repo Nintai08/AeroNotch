@@ -51,7 +51,7 @@ const pour = (t, len, g, many = 14) => { for (let i = 0; i < many; i++) { const 
 // ───────────── L'air ─────────────
 function air(t, len, g, hz0, hz1, peak, pan = 0, q = .9) { const a = new Filter(), b = new Filter(); put(t, len, .5 * g, x => { const k = x / len, e = k < peak ? Math.pow(k / peak, 2.4) : Math.pow(1 - (k - peak) / (1 - peak), 2), hz = hz0 * Math.pow(hz1 / hz0, k < peak ? k / peak : 1 - .55 * (k - peak) / (1 - peak)); return [a.run(rnd(), hz, q, 'b') * e, b.run(rnd(), hz * 1.06, q, 'b') * e]; }, { pan, wet: .45 }); }
 /// Le son à l'envers : tout ce qui va arriver, aspiré.
-function pull(t, len, notes, g) { notes.forEach((n, i) => { const w = TAU * midi(n); put(t - len, len, .075 * g, x => { const k = x / len; return (Math.sin(w * x) + .35 * Math.sin(2.32 * w * x)) * Math.pow(k, 3.2); }, { pan: (i / (notes.length - 1 || 1) - .5) * 1.2, wet: .4, fade: .012 }); }); air(t - len, len, .55 * g, 240, 5200, .97, 0, .7); }
+function pull(t, len, notes, g) { notes.forEach((n, i) => { const w = TAU * midi(n); put(t - len, len, .075 * g, x => { const k = x / len; return (Math.sin(w * x) + .35 * Math.sin(2.32 * w * x)) * Math.pow(k, 3.2); }, { pan: (i / (notes.length - 1 || 1) - .5) * 1.2, wet: .4, fade: .012 }); }); air(t - len, len, .24 * g, 240, 2900, .97, 0, .7); }
 
 // ───────────── Le film ─────────────
 const D = 38, at = name => cues.filter(c => c.name === name).map(c => c.t);   // ré : la seule tonalité du film
@@ -60,7 +60,7 @@ const [open1, open2, open3] = at('open'), [silence] = at('silence'), [thread] = 
 drone(.2, open1 - .5, [D - 12, D - 5, D], .34, x => .55 * smooth(x, 0, 4) + .45 * smooth(x, 9, 16));
 rub(thread, 7.6, 81, .75, x => mix(-.8, .7, x / 7.6)); rub(thread + 1.6, 6.4, 88, .34, x => mix(-.7, .8, x / 6.4)); air(thread - .2, 7.5, .10, 1800, 5200, .5, x => mix(-.8, .7, x / 7.5), 2);
 // La goutte : la tension. Des cœurs qui se rapprochent, un verre qui chante de plus en plus haut, puis tout s'arrête un instant.
-[swell + .1, swell + 2.2, swell + 4.0, swell + 5.4, swell + 6.4].forEach((t, i) => heart(t, .55 + i * .11));
+[swell + .1, swell + 2.2, swell + 4.0, swell + 5.4, swell + 6.4].forEach((t, i) => heart(t, .40 + i * .07));
 rub(swell, open1 - swell - .32, 74, .85, -.3, x => Math.pow(x, 1.6)); rub(swell + 1.8, open1 - swell - 2.12, 81, .75, .35, x => Math.pow(x, 2.1)); rub(swell + 3.6, open1 - swell - 3.92, 87, .60, 0, x => Math.pow(x, 2.6));
 [.8, 2.1, 3.0, 4.3, 5.2, 5.9].forEach((d, i) => bubble(swell + d, 260 + 70 * i, .34 + .05 * i, i % 2 ? .3 : -.3)); pull(open1 - .30, 3.1, [62, 69, 74, 81], .95);
 // Elle s'ouvre.
@@ -96,7 +96,7 @@ const wetOut = [0, 1].map(c => { const M = 1 << 22, a = new Float64Array(M), z =
 // Le silence coupe aussi la salle ; et juste avant les deux grands impacts, un souffle de vide.
 const gate = t => { let g = 1; for (const [a, b] of [[open1 - .28, open1], [sign - .22, sign]]) if (t > a && t < b) g *= 1 - .97 * smooth(t, a, a + .10); g *= 1 - .965 * smooth(t, silence - .5, silence + 1.3) * (1 - smooth(t, close_ - .1, close_ + .2)); return g * (1 - smooth(t, 65.2, 66.9)); };
 const master = bus(), sub = [new Filter(), new Filter()], top = [new Filter(), new Filter()]; let env = 0;
-for (let i = 0; i < N; i++) { const g = gate(i / SR), v = [0, 1].map(c => { const s = (dry[c][i] + wetOut[c][i] * .95) * g, h = sub[c].run(s, 24, .7, 'h'); return h + .9 * top[c].run(h, 3400, .6, 'h') + roomTone[c][i] * (1 - smooth(i / SR, 65.6, 66.95)); }), p = Math.max(Math.abs(v[0]), Math.abs(v[1])) * 1.0; env = Math.max(p, env * Math.exp(-1 / (.22 * SR))); const k = env > .5 ? Math.pow(env / .5, -.45) : 1; for (const c of [0, 1]) master[c][i] = Math.tanh(v[c] * k * 1.05); }
+for (let i = 0; i < N; i++) { const g = gate(i / SR), v = [0, 1].map(c => { const s = (dry[c][i] + wetOut[c][i] * .95) * g, h = sub[c].run(s, 24, .7, 'h'); return h + .7 * top[c].run(h, 3400, .6, 'h') + roomTone[c][i] * (1 - smooth(i / SR, 65.6, 66.95)); }), p = Math.max(Math.abs(v[0]), Math.abs(v[1])) * 1.0; env = Math.max(p, env * Math.exp(-1 / (.22 * SR))); const k = env > .5 ? Math.pow(env / .5, -.45) : 1; for (const c of [0, 1]) master[c][i] = Math.tanh(v[c] * k * 1.05); }
 const pcm = Buffer.alloc(44 + N * 6); pcm.write('RIFF', 0); pcm.writeUInt32LE(36 + N * 6, 4); pcm.write('WAVEfmt ', 8); pcm.writeUInt32LE(16, 16); pcm.writeUInt16LE(1, 20); pcm.writeUInt16LE(2, 22); pcm.writeUInt32LE(SR, 24); pcm.writeUInt32LE(SR * 6, 28); pcm.writeUInt16LE(6, 32); pcm.writeUInt16LE(24, 34); pcm.write('data', 36); pcm.writeUInt32LE(N * 6, 40);
 for (let i = 0; i < N; i++) for (const c of [0, 1]) pcm.writeIntLE(Math.round(clamp(master[c][i], -1, 1) * 8388000), 44 + i * 6 + c * 3, 3);
 fs.writeFileSync(process.argv[3], pcm);

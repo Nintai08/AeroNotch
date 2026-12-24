@@ -10,6 +10,6 @@ mkdir -p "$out"
 node son.js "$out/reperes.json" "$out/son.wav"
 # aq-mode 3 garde du débit pour les noirs : sans lui, les dégradés sombres se découpent en bandes.
 ffmpeg -y -v error -i "$out/image.mp4" -i "$out/son.wav" -map 0:v -map 1:a -shortest \
-  -c:v libx264 -preset slow -crf 16 -x264-params aq-mode=3:aq-strength=1.1:deblock=-1,-1 -profile:v high -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
+  -c:v libx264 -preset medium -crf 16 -x264-params aq-mode=3:aq-strength=1.1:deblock=-1,-1 -profile:v high -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
   -c:a aac -b:a 256k -movflags +faststart "$out/AeroNotch-verre.mp4"
 echo "$out/AeroNotch-verre.mp4"

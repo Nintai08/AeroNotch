@@ -1,7 +1,7 @@
 // Filme la page image par image.
 //   node filmer.js <dossier de sortie> [--taille 1440] [--ips 60] [--de 0] [--a 67] [--images 12.5,20] [--net] [--bouge] [--page verre/index.html]
 // Quand la caméra bouge vite, chaque image est la moyenne de plusieurs prises : c'est le flou d'un vrai obturateur (--net s'en passe).
-// --bouge ne refait que les morceaux qui contiennent un mouvement rapide.
+// --bouge ne refait que les morceaux qui contiennent un mouvement rapide ; --morceaux 0,1,2 ne refait que ceux-là (40 images chacun).
 // Sans --images : écrit image.mp4 (muet) et reperes.json (les instants des bruitages, pour musique.js).
 const { chromium } = require('playwright'), { spawn, execFileSync } = require('child_process'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 const out = process.argv[2], opt = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; };
@@ -44,7 +44,7 @@ async function open(browser) {
   if (stills) { for (const s of stills.split(',')) fs.writeFileSync(path.join(out, `t${(+s).toFixed(2).padStart(5, '0')}.jpg`), await pages[0].take(+s, 'jpeg')); }
   else {
     // Chaque navigateur filme un morceau ; les morceaux sont ensuite collés.
-    const to = +opt('a', pages[0].duration), total = Math.round((to - from) * fps), part = 40, moving = process.argv.includes('--bouge') && await pages[0].page.evaluate(([from, fps, total, part, o]) => { const s = new Set(); for (let i = 0; i < total; i++) if (motion(from + i / fps, o)[0] >= 3) s.add(Math.floor(i / part)); return [...s]; }, [from, fps, total, part, OPEN]), jobs = moving || Array.from({ length: Math.ceil(total / part) }, (_, i) => i), start = Date.now(); let done = 0;
+    const to = +opt('a', pages[0].duration), total = Math.round((to - from) * fps), part = 40, moving = opt('morceaux', '') ? opt('morceaux').split(',').map(Number) : process.argv.includes('--bouge') && await pages[0].page.evaluate(([from, fps, total, part, o]) => { const s = new Set(); for (let i = 0; i < total; i++) if (motion(from + i / fps, o)[0] >= 3) s.add(Math.floor(i / part)); return [...s]; }, [from, fps, total, part, OPEN]), jobs = moving || Array.from({ length: Math.ceil(total / part) }, (_, i) => i), start = Date.now(); let done = 0;
     fs.mkdirSync(path.join(out, 'morceaux'), { recursive: true });
     await Promise.all(pages.map(async p => { for (let j; (j = jobs.shift()) !== undefined;) {
       const name = path.join(out, 'morceaux', String(j).padStart(4, '0') + '.mp4'), n = Math.min(part, total - j * part);
