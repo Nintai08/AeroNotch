@@ -69,6 +69,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             for (session, tty) in Claudes.alive() { print("Claude \(session.pid) sur \(tty) → \(Claudes.owner(session.pid)?.localizedName ?? "INTROUVABLE")") }
             exit(0)
         }
+        // AeroNotch --aimer-a-vide : l'aller-retour vers Spotify, sans toucher aux favoris.
+        if args.contains("--aimer-a-vide") {
+            let app = NSApplication.shared, start = Date()
+            print("devant : \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "?")")
+            Like.spotify(press: false) { answer in
+                print("\(answer) en \(String(format: "%.2f", Date().timeIntervalSince(start))) s")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { print("devant : \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "?"), fenêtres rangées : \(NSRunningApplication.runningApplications(withBundleIdentifier: "com.spotify.client").first.map { Windows.minimized($0.processIdentifier).count } ?? 0)"); exit(0) }
+            }
+            app.setActivationPolicy(.accessory); app.run()
+        }
+        // AeroNotch --interrompre PID : comme le bouton de la page Claude, puis dit s'il s'est arrêté.
+        if let pid = value("--interrompre").flatMap(Int32.init) {
+            let app = NSApplication.shared, claudes = Claudes()
+            guard let (session, tty) = Claudes.alive().first(where: { $0.0.pid == pid }) else { print("aucun Claude de ce numéro"); exit(1) }
+            print("avant : \(session.state)")
+            claudes.stop(Claudes.Window(session: session, memory: 0, tty: tty, heavy: nil))
+            for wait in [1.0, 3, 7] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { print("\(wait) s : \(Claudes.alive().first { $0.0.pid == pid }.map { "\($0.0.state)" } ?? "fermé"), \(claudes.stops[pid].map { "\($0)" } ?? "-")"); if wait == 7 { exit(0) } } }
+            app.setActivationPolicy(.accessory); app.run()
+        }
         // AeroNotch --ranger PID : range la fenêtre de ce programme dans chaque place, puis la remet.
         if let pid = value("--ranger").flatMap(Int32.init) {
             guard let window = Windows.window(of: pid) else { print("pas de fenêtre"); exit(1) }
@@ -118,7 +137,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         cells: args.contains("--appareils-faux") ? [Cell(name: "MacBook", symbol: "laptopcomputer", level: 64, charging: true), Cell(name: "AirPods Pro", symbol: "airpods.pro", level: 71, parts: [.init(name: "G", level: 71), .init(name: "D", level: 88)]), Cell(name: "Logi M650", symbol: "computermouse.fill", level: 45), Cell(name: "Clavier", symbol: "keyboard.fill", level: 12)] : nil)
             island.model.pad.saving = false
             // --endroit topLeft, ou topLeft.thrice, bottom.twice
-            if let text = value("--endroit") { if let place = Place(key: text) { island.model.pad.look(at: place) } else if let zone = Zone(rawValue: text) { island.model.pad.zone = zone } }
+            if let text = value("--endroit") { if let place = Place(key: text) { island.model.pad.look(at: place) } else if let zone = Zone(rawValue: text) { island.model.pad.look(at: zone) } }
+            // --famille sound : comme un clic sur cette famille, une fois la page ouverte.
+            if let group = value("--famille").flatMap(Act.Group.init(rawValue:)) { DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [island] in island.model.pad.group = group } }
             if args.contains("--actes-depart") { island.model.pad.reset() }
             island.demo(page: Page(rawValue: value("--page") ?? "") ?? .music, files: files, minutes: value("--minuteur").flatMap(Double.init))
         }

@@ -67,13 +67,12 @@ private struct Turning: NSViewRepresentable {
 struct ClaudeIdle: View {
     @ObservedObject var claudes: Claudes
     var body: some View {
-        let waiting = claudes.active.contains { $0.state == .waiting }
         HStack(spacing: 0) {
-            Spark(state: waiting ? .waiting : .working, size: 12.5).frame(width: 38)
+            Spark(state: .working, size: 12.5).frame(width: 38)
             Spacer(minLength: 0)
-            Text("\(max(1, claudes.active.count))").font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit()).foregroundStyle(waiting ? Color.yellow : claudeCoral)
+            Text("\(max(1, claudes.active.count))").font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit()).foregroundStyle(claudeCoral)
                 .contentTransition(.numericText()).animation(.easeOut(duration: 0.25), value: claudes.active.count).frame(width: 38)
-        }.accessibilityElement(children: .ignore).accessibilityLabel("\(claudes.active.count) Claude actifs")
+        }.accessibilityElement(children: .ignore).accessibilityLabel("\(claudes.active.count) Claude au travail")
     }
 }
 
@@ -88,11 +87,12 @@ struct Corner: View {
                 Button { model.show(here ? .music : .claude) } label: {
                     HStack(spacing: 4) {
                         Spark(state: claudes.working > 0 ? .working : .idle, size: 11)
-                        Text("\(claudes.windows.count)").font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(here ? 1 : 0.8)).contentTransition(.numericText())
+                        // Ceux qui travaillent, pas les fenêtres ouvertes.
+                        if claudes.working > 0 { Text("\(claudes.working)").font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(here ? 1 : 0.8)).contentTransition(.numericText()) }
                     }
                     .frame(width: 42, height: 23).background { Capsule().fill(here ? AnyShapeStyle(claudeCoral.opacity(0.38)) : AnyShapeStyle(.white.opacity(0.1))) }.contentShape(Capsule())
                 }
-                .buttonStyle(.plain).help("Mes Claude").accessibilityLabel("Claude, \(claudes.windows.count) ouverts")
+                .buttonStyle(.plain).help("Mes Claude").accessibilityLabel("Claude, \(claudes.working) au travail")
                 .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
             Button(action: model.hide) {
@@ -117,11 +117,11 @@ struct ClaudePage: View {
                 Spacer(minLength: 0)
                 total(memoryText(claudes.memory), "mémoire").frame(width: Self.memoryWidth, alignment: .trailing)
                 total(claudes.watts.map(wattText) ?? "…", "énergie").frame(width: Self.wattWidth, alignment: .trailing)
-            }.padding(.leading, 24).padding(.trailing, 26).frame(height: 54)
+            }.padding(.leading, 24).padding(.trailing, 26 + Self.stopWidth).frame(height: 54)
             ScrollView {
                 VStack(spacing: 4) {
                     ForEach(claudes.windows) { window in
-                        Row(window: window, mostMemory: claudes.windows.map(\.memory).max() ?? 1, mostWatts: max(0.5, claudes.windows.compactMap(\.watts).max() ?? 0.5)) { claudes.show(window) }
+                        Row(window: window, mostMemory: claudes.windows.map(\.memory).max() ?? 1, mostWatts: max(0.5, claudes.windows.compactMap(\.watts).max() ?? 0.5), stop: claudes.stops[window.id], halt: { claudes.stop(window) }) { claudes.show(window) }
                     }
                 }.padding(.horizontal, 14)
             }
@@ -129,7 +129,7 @@ struct ClaudePage: View {
             .animation(.spring(duration: 0.4, bounce: 0.15), value: claudes.windows.map(\.id))
         }.padding(.bottom, 14)
     }
-    static let memoryWidth: CGFloat = 62, wattWidth: CGFloat = 52
+    static let memoryWidth: CGFloat = 62, wattWidth: CGFloat = 52, stopWidth: CGFloat = 34
 
     private var summary: String {
         let on = claudes.working, asks = claudes.windows.filter { $0.session.state == .waiting }.count, off = claudes.windows.count - on - asks
@@ -146,8 +146,11 @@ struct ClaudePage: View {
         let window: Claudes.Window
         let mostMemory: UInt64
         let mostWatts: Double
+        let stop: Claudes.Stop?
+        let halt: () -> Void
         let open: () -> Void
         @State private var over = false
+        @State private var near = false
 
         var body: some View {
             let active = window.session.state != .idle
@@ -157,19 +160,29 @@ struct ClaudePage: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(window.session.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(active ? 1 : 0.75)).lineLimit(1).truncationMode(.tail)
                         TimelineView(.periodic(from: .now, by: 1)) { time in
-                            Text(window.session.text(at: time.date.timeIntervalSince1970) + (window.heavy.map { " avec \($0)" } ?? "")).font(.system(size: 11, weight: .medium).monospacedDigit()).foregroundStyle(active ? claudeCoral : .white.opacity(0.55)).lineLimit(1)
+                            Text(stop?.text ?? window.session.text(at: time.date.timeIntervalSince1970) + (window.heavy.map { " avec \($0)" } ?? "")).font(.system(size: 11, weight: .medium).monospacedDigit()).foregroundStyle(active ? claudeCoral : .white.opacity(0.55)).lineLimit(1)
                         }
                     }
                     Spacer(minLength: 4)
                     gauge(memoryText(window.memory), Double(window.memory) / Double(max(1, mostMemory)), .white.opacity(0.75)).frame(width: ClaudePage.memoryWidth, alignment: .trailing)
                     gauge(window.watts.map(wattText) ?? "…", (window.watts ?? 0) / mostWatts, claudeCoral).frame(width: ClaudePage.wattWidth, alignment: .trailing)
                 }
-                .padding(.leading, 9).padding(.trailing, 12).frame(height: 42)
+                .padding(.leading, 9).padding(.trailing, 12 + ClaudePage.stopWidth).frame(height: 42)
                 .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(.white.opacity(over ? 0.2 : active ? 0.12 : 0.06)))
                 .contentShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
             }
             .buttonStyle(.plain).onHover { over = $0 }.animation(.easeOut(duration: 0.14), value: over)
             .help("Aller à cette fenêtre")
+            .overlay(alignment: .trailing) { if window.session.state == .working { button.padding(.trailing, 9).transition(.scale(scale: 0.6).combined(with: .opacity)) } }
+            .animation(.spring(duration: 0.3, bounce: 0.2), value: window.session.state)
+        }
+        /// Le même carré que dans Claude : il interrompt, il ne ferme rien.
+        private var button: some View {
+            Button(action: halt) {
+                Image(systemName: "stop.fill").font(.system(size: 10, weight: .bold)).foregroundStyle(Color(red: 1, green: 0.66, blue: 0.62)).frame(width: 26, height: 26)
+                    .background(Circle().fill(Color(red: 1, green: 0.30, blue: 0.28).opacity(near ? 0.45 : 0.24))).contentShape(Circle())
+            }.buttonStyle(Squeeze()).disabled(stop == .asked).opacity(stop == .asked ? 0.4 : 1).onHover { near = $0 }.animation(.easeOut(duration: 0.14), value: near)
+                .help("Arrêter ce qu’il fait, sans fermer sa fenêtre").accessibilityLabel("Arrêter \(window.session.name)")
         }
         private func gauge(_ text: String, _ part: Double, _ color: Color) -> some View {
             VStack(alignment: .trailing, spacing: 4) {

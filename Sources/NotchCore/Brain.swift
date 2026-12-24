@@ -141,6 +141,8 @@ public struct Metrics: Equatable, Sendable {
     public static let openWidth = 404.0
     /// Les raccourcis ont beaucoup à montrer : l'encoche s'élargit pour eux.
     public static let wideWidth = 524.0
+    /// Une place de plus à droite, pour arrêter un Claude.
+    public static let claudeWidth = 474.0
     /// La fenêtre invisible où tout se dessine : la plus grande page, et la place de l'ombre autour.
     public static let canvas = (width: 600.0, height: 380.0)
 
@@ -165,9 +167,9 @@ public struct Metrics: Equatable, Sendable {
             case .batteries: return Box(width: Self.openWidth, height: bar + 116, radius: 34)
             case .memory: return Box(width: Self.openWidth, height: bar + 128, radius: 34)
             case .focus: return Box(width: Self.openWidth, height: bar + (c.focus ? 96 : 138), radius: 34)
-            case .shortcuts: return Box(width: Self.wideWidth, height: bar + 268, radius: 38)
+            case .shortcuts: return Box(width: Self.wideWidth, height: bar + 296, radius: 38)
             // Au-delà de quatre, la liste défile.
-            case .claude: return Box(width: Self.openWidth, height: bar + 58 + 46 * Double(min(4, max(1, c.claudes))) + 12, radius: 34)
+            case .claude: return Box(width: Self.claudeWidth, height: bar + 58 + 46 * Double(min(4, max(1, c.claudes))) + 12, radius: 34)
             }
         }
     }

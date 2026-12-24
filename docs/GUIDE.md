@@ -90,7 +90,7 @@ Un temps en cours reste visible à côté de l'encoche. S'il y en a plusieurs, l
 
 ## Raccourcis du trackpad
 
-Dans **Outils › Raccourcis**, cliquer sur un coin ou un bord du trackpad dessiné, choisir le geste sous le dessin, puis l'action. Le dessin montre le doigt en direct. La croix vide l'emplacement.
+Dans **Outils › Raccourcis**, cliquer sur un coin ou un bord du trackpad dessiné, choisir le geste sous le dessin, puis l'action. Le dessin montre le doigt en direct. **Enlever**, ou un clic sur l'action cochée, vide l'emplacement.
 
 Chaque coin répond à **deux** et à **trois touches** ; chaque bord à un doigt **glissé** et à **deux touches**. Cela fait 16 emplacements.
 
@@ -110,13 +110,14 @@ Les trois touches et les doubles touches contre un bord sont vides au départ. S
 | Famille | Actions |
 |---|---|
 | Fenêtres | Mission Control, fenêtres de l'app, bureau, Apps, Spotlight, app précédente, moitiés gauche, droite, haute et basse, agrandir, centrer, plein écran, bureau à gauche ou à droite, réduire, masquer l'app ou les autres, fermer, quitter |
-| Son et musique | Lecture ou pause, suivant, précédent, reculer ou avancer de 10 s, ouvrir le lecteur, couper le son, couper le micro, changer de sortie |
+| Son et musique | J'aime ce morceau, lecture ou pause, suivant, précédent, reculer ou avancer de 10 s, ouvrir le lecteur, couper le son, couper le micro, changer de sortie |
 | Mac | Mode sombre, Night Shift, True Tone, garder allumé, économiseur, éteindre l'écran, verrouiller, suspendre, Wi-Fi, Bluetooth, notifications, centre de contrôle, réglages |
 | Captures et fichiers | Capture, tout l'écran, une zone, copier une zone, copier un texte vu à l'écran, copier une couleur, AirDrop, Téléchargements, corbeille |
 | Édition et onglets | Copier, coller, coller sans style, annuler, rétablir, tout sélectionner, rechercher, emojis, actualiser, nouvel onglet, rouvrir l'onglet, onglet suivant ou précédent |
 | Encoche | Note, minuteur, chronomètre, concentration, ouvrir l'encoche, fichiers, batteries, mémoire, sessions Claude, masquer |
 | Apps et Raccourcis | N'importe quelle app installée, n'importe quel raccourci de l'app Raccourcis |
 
+- **J'aime ce morceau** marche avec Spotify et Musique. Spotify passe devant un court instant pour recevoir son propre raccourci (⌥⇧B), puis tout revient en place. Sur un morceau déjà aimé, le geste enlève le j'aime.
 - Ranger une fenêtre deux fois au même endroit la remet comme elle était.
 - Ranger une fenêtre ou taper une touche demande l'autorisation Accessibilité ; le Bluetooth demande la sienne au premier usage.
 - « Garder allumé » dure jusqu'au geste suivant, ou jusqu'à ce que l'app soit quittée.
@@ -169,7 +170,9 @@ Le bouton quitte l'app en cause (jamais Terminal ni le Finder), baisse le son à
 
 Le bouton Claude apparaît si une session tourne dans un terminal. La page montre pour chacune si elle travaille, attend une réponse ou se repose, avec sa mémoire et son énergie, programmes lancés compris. Un clic sur une ligne montre sa fenêtre de Terminal.
 
-Au repos, quand rien d'autre ne s'affiche, l'encoche montre une étoile et le nombre de sessions actives.
+Le **carré rouge** arrête ce qu'un Claude est en train de faire, comme la touche Échap. Rien n'est fermé : sa fenêtre et sa conversation restent là, et les commandes qu'il a laissées tourner continuent. Il marche avec Terminal ; macOS demande l'autorisation au premier clic.
+
+Au repos, quand rien d'autre ne s'affiche, l'encoche montre une étoile et le nombre de Claude au travail. Ceux qui sont ouverts sans rien faire ne comptent pas.
 
 ## Réglages
 

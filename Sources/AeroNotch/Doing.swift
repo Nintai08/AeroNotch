@@ -63,6 +63,13 @@ enum Windows {
         return !now
     }
     static func minimize() -> Bool { front.map { write($0, kAXMinimizedAttribute, kCFBooleanTrue) } ?? false }
+    /// Les fenêtres de cette app rangées dans le Dock.
+    static func minimized(_ pid: pid_t) -> [AXUIElement] {
+        let element = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(element, 0.6)
+        return (read(element, kAXWindowsAttribute) as? [AXUIElement] ?? []).filter { read($0, kAXMinimizedAttribute) as? Bool == true }
+    }
+    static func minimize(_ window: AXUIElement, _ on: Bool) { _ = write(window, kAXMinimizedAttribute, on as CFBoolean) }
     static func close() -> Bool {
         guard let window = front, let button = read(window, kAXCloseButtonAttribute), CFGetTypeID(button) == AXUIElementGetTypeID() else { return false }
         return AXUIElementPerformAction(button as! AXUIElement, kAXPressAction as CFString) == .success

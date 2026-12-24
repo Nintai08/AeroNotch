@@ -60,7 +60,7 @@ struct Act: Codable, Hashable, Identifiable {
             ("reduire", "Réduire", "minus.rectangle"), ("masquerapp", "Masquer l’app", "eye.slash"), ("masquerautres", "Masquer les autres", "rectangle.on.rectangle.slash"),
             ("fermer", "Fermer la fenêtre", "xmark.square"), ("quitter", "Quitter l’app", "power")])
         + all(.sound, [
-            ("lecture", "Lecture / pause", "playpause.fill"), ("suivant", "Morceau suivant", "forward.end.fill"), ("precedent", "Morceau précédent", "backward.end.fill"),
+            ("aimer", "J’aime ce morceau", "heart.fill"), ("lecture", "Lecture / pause", "playpause.fill"), ("suivant", "Morceau suivant", "forward.end.fill"), ("precedent", "Morceau précédent", "backward.end.fill"),
             ("reculer", "Reculer de 10 s", "gobackward.10"), ("avancer", "Avancer de 10 s", "goforward.10"), ("lecteur", "Ouvrir le lecteur", "music.note.list"),
             ("muet", "Couper le son", "speaker.slash.fill"), ("micro", "Couper le micro", "mic.slash.fill"), ("sortie", "Changer de sortie", "airplay.audio")])
         + all(.mac, [
@@ -116,6 +116,7 @@ struct Act: Codable, Hashable, Identifiable {
         case "note", "luminosite": RGB(1, 0.84, 0.42)
         case "muet", "verrouiller", "fermer", "quitter": RGB(1, 0.56, 0.46)
         case "micro": RGB(1, 0.40, 0.40)
+        case "aimer": RGB(1, 0.42, 0.60)
         case "concentration": RGB(0.76, 0.67, 1)
         case "claude": RGB(0.93, 0.55, 0.42)
         case "clavier": RGB(0.60, 0.88, 1)
@@ -143,9 +144,11 @@ struct ActIcon: View {
 final class PadModel: ObservableObject {
     @Published private(set) var acts: [Place: Act] = Act.first
     /// L'endroit qu'on est en train de régler, et le geste : l'un pour les coins, l'autre pour les bords.
-    @Published var zone: Zone = .topLeft
-    @Published var cornerWay = Way.twice
-    @Published var edgeWay = Way.slide
+    @Published private(set) var zone: Zone = .topLeft
+    @Published private(set) var cornerWay = Way.twice
+    @Published private(set) var edgeWay = Way.slide
+    /// La famille affichée. Elle ne suit l'action choisie que lorsqu'on change d'endroit ou de geste : sinon on ne pourrait pas regarder les autres.
+    @Published var group = Act.Group.windows
     @Published var finger: CGPoint?
     /// Celui qui vient de servir s'allume un instant.
     @Published var lit: Zone?
@@ -164,6 +167,7 @@ final class PadModel: ObservableObject {
             // Les réglages d'avant les trois touches : un seul geste par endroit.
             for (zone, act) in saved { acts[Place(zone, zone.isCorner ? .twice : .slide)] = act }
         }
+        look(at: zone)
     }
     func way(_ zone: Zone) -> Way { zone.isCorner ? cornerWay : edgeWay }
     var place: Place { Place(zone, way(zone)) }
@@ -172,7 +176,12 @@ final class PadModel: ObservableObject {
     func act(_ place: Place) -> Act { acts[place] ?? .none }
     var live: Set<Place> { Set(Place.all.filter { act($0) != .none }) }
     /// La page se met sur ce geste.
-    func look(at place: Place) { zone = place.zone; if place.zone.isCorner { cornerWay = place.way } else { edgeWay = place.way } }
+    func look(at place: Place) {
+        zone = place.zone
+        if place.zone.isCorner { cornerWay = place.way } else { edgeWay = place.way }
+        if let its = act(place).group { group = its }
+    }
+    func look(at zone: Zone) { look(at: Place(zone, way(zone))) }
     func set(_ act: Act) {
         acts[place] = act
         if saving { UserDefaults.standard.set(try? JSONEncoder().encode(Dictionary(uniqueKeysWithValues: acts.map { ($0.key.key, $0.value) })), forKey: Self.key) }

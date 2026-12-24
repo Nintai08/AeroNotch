@@ -121,6 +121,7 @@ func card(_ s: String) -> ClaudeSession? { ClaudeSession.parse(Data(s.utf8)) }
 let busy = card(#"{"pid":12,"kind":"interactive","name":"App cyril","status":"busy","statusUpdatedAt":900000,"promptedAt":100000}"#)
 check("il travaille depuis la demande", busy?.state == .working && busy?.text(at: 340) == "travaille depuis 4 min")
 check("au repos depuis la fin", card(#"{"pid":12,"status":"idle","statusUpdatedAt":1000000,"promptedAt":100000,"cwd":"/x/Aero"}"#).map { $0.name == "Aero" && $0.text(at: 12100) == "au repos depuis 3 h 05" } == true)
+check("au repos avec une commande derrière lui", card(#"{"pid":12,"status":"shell","statusUpdatedAt":5000,"promptedAt":2000}"#).map { $0.state == .idle && $0.since == 5 } == true)
 check("il attend", card(#"{"pid":12,"status":"waiting"}"#)?.state == .waiting)
 check("fiche abîmée ou autre genre", card("{") == nil && card(#"{"pid":12,"kind":"bg"}"#) == nil)
 check("mémoire", memoryText(412 * 1_048_576) == "412 Mo" && memoryText(1_400_000_000) == "1,3 Go")

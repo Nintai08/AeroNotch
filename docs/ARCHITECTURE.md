@@ -27,7 +27,7 @@ Trois modules, sans dépendance externe :
 
 - **NotchCore** décide quoi montrer, quand et à quelle taille. Il ne connaît ni l'écran ni l'heure : on les lui donne. C'est ce qui permet de tout vérifier sans interface.
 - **AeroNotch** lit le système, dessine et exécute les actions.
-- **CoreChecks** est un petit programme de 294 vérifications, car XCTest n'existe pas sans Xcode.
+- **CoreChecks** est un petit programme de 295 vérifications, car XCTest n'existe pas sans Xcode.
 
 ## Les visages
 

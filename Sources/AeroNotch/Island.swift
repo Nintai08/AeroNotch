@@ -500,6 +500,17 @@ final class Island {
             guard let front, front.bundleIdentifier != "com.apple.finder" else { return say("Le Finder reste ouvert") }
             say("Quitter " + (front.localizedName ?? "l’app")); front.terminate()
         // Son et musique
+        case "aimer":
+            guard let track = model.track else { return say("Rien en lecture", "music.note") }
+            Like.press(track.app) { answer in
+                switch answer {
+                case .liked: say("Dans tes favoris")
+                case .unliked: say("Retiré des favoris", "heart.slash.fill")
+                case .sent: break
+                case .refused: say("Accès à autoriser", "hand.raised.fill")
+                case .unknown: say("Pas de j’aime dans ce lecteur", "heart.slash.fill")
+                }
+            }
         case "lecture": say(model.track?.playing == true ? "Pause" : "Lecture", model.track?.playing == true ? "pause.fill" : "play.fill"); model.toggle()
         case "suivant": model.next()
         case "precedent": model.previous()
