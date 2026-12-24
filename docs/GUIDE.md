@@ -1,0 +1,148 @@
+# Guide d'utilisation
+
+- [Se servir de l'encoche](#se-servir-de-lencoche)
+- [Lecture](#lecture)
+- [Fichiers](#fichiers)
+- [Outils](#outils)
+- [Raccourcis du trackpad](#raccourcis-du-trackpad)
+- [Notifications](#notifications)
+- [Volume et luminosité](#volume-et-luminosité)
+- [Branchements et réseau](#branchements-et-réseau)
+- [Alertes](#alertes)
+- [Claude Code](#claude-code)
+- [Réglages](#réglages)
+- [Questions fréquentes](#questions-fréquentes)
+
+## Se servir de l'encoche
+
+Poser la souris sur l'encoche l'ouvre, l'enlever la referme. La traverser rapidement ne fait rien.
+
+Le panneau ouvert a trois onglets à gauche (**Lecture**, **Fichiers**, **Outils**) et deux boutons à droite : **Claude**, s'il y a des sessions ouvertes, et l'**œil barré**, qui masque l'encoche.
+
+Masquée, elle ne montre plus rien jusqu'à ce que la souris repasse sur l'encoche noire. Les notifications retournent alors dans le coin de l'écran.
+
+Quand plusieurs choses arrivent en même temps, la plus importante passe d'abord :
+
+1. une note en cours d'écriture ou un fichier qu'on dépose ;
+2. le volume ou la luminosité ;
+3. le panneau ouvert ;
+4. une notification, puis un branchement ou une alerte ;
+5. l'annonce d'un morceau, la lecture ou un temps en cours ;
+6. les sessions Claude Code actives.
+
+## Lecture
+
+- L'annonce d'un nouveau morceau dure 4 secondes : pochette ou miniature, titre, artiste ou chaîne. Restent ensuite l'image et les barres du son.
+- En pause ou sans lecture, l'encoche redevient invisible. Pour une vidéo en plein écran, elle s'efface après l'annonce.
+- Un clic sur la pochette ouvre l'app qui joue.
+- Quatre raccourcis : nouvelle note, capture d'écran, micro, mode clair ou sombre.
+- **Note** : ⌘↩ la range dans l'app Notes, Échap annule.
+
+Un lecteur qui n'annonce rien à macOS est tout de même repéré s'il fait du son, mais sans durée ni commandes.
+
+## Fichiers
+
+Glisser un fichier vers l'encoche l'ouvre sur deux cases : **Garder ici** et **AirDrop**.
+
+- Un clic choisit un fichier ; le tirer hors de l'encoche en dépose une copie ailleurs.
+- **Convertir**, **AirDrop**, **Finder**, **Retirer**. Retirer enlève le fichier de l'encoche, jamais du Mac.
+- Le résultat d'une conversion est placé à côté de l'original, sans le remplacer.
+
+| Type | Conversions et actions |
+|---|---|
+| Image | PNG, JPEG, HEIC, AVIF, TIFF, GIF, BMP, PDF, réduire, détourer, lire le texte, retirer les infos cachées |
+| Vidéo | MP4, MOV, M4V, HEVC, son seul, première image, réduire |
+| Son | M4A, WAV, AIFF, FLAC |
+| PDF | Texte, lire le texte d'un scan, pages en PNG ou JPEG |
+| Document et texte | PDF, Word, RTF, ODT, HTML, texte (selon le type de départ) |
+| Archive ZIP | Extraire |
+
+Tous les types, sauf les archives, peuvent aussi être compressés en ZIP.
+
+## Outils
+
+- **Minuteur** : une règle à faire glisser, de 1 minute à 3 heures. Elle retient la dernière durée.
+- **Chrono** : centièmes et tours. Il continue même après un redémarrage de l'app.
+- **Batteries** : le Mac et les appareils Bluetooth qui donnent leur niveau, écouteur par écouteur s'ils diffèrent.
+- **Mémoire** : la part utilisée, comme dans le Moniteur d'activité, et les trois apps les plus lourdes.
+- **Concentration** : aucune notification ne s'affiche pendant la durée choisie. À la fin, l'encoche dit combien ont attendu, et de quelles apps. Elles restent dans le Centre de notifications. Les alertes avec boutons passent, et le son des notifications n'est pas coupé.
+- **Raccourcis** : les gestes du trackpad, ci-dessous.
+
+<img src="images/batteries.jpg" width="560" alt="Batteries du Mac et des appareils connectés">
+
+Un temps en cours reste visible à côté de l'encoche. S'il y en a plusieurs, l'ordre est : minuteur, chrono, concentration.
+
+## Raccourcis du trackpad
+
+Dans **Outils › Raccourcis**, cliquer sur un coin ou un bord du trackpad dessiné, puis choisir son action. Le dessin montre le doigt en direct.
+
+| Endroit | Geste | Au départ |
+|---|---|---|
+| Coin haut gauche | Double touche | Mission Control |
+| Coin haut droit | Double touche | Capture d'écran |
+| Coin bas gauche | Double touche | Voir le bureau |
+| Coin bas droit | Double touche | Apps |
+| Bord gauche | Glisser | Luminosité de l'écran |
+| Bord droit | Glisser | Volume |
+| Bord du haut | Glisser | Lumière du clavier |
+| Bord du bas | Glisser | Rien |
+
+**Actions pour les coins** : Mission Control, fenêtres de l'app, bureau, Apps, Spotlight, capture, lecture ou pause, morceau suivant, couper le son, couper le micro, mode sombre, nouvelle note, concentration, éteindre l'écran, verrouiller, et tous les raccourcis de l'app Raccourcis.
+
+Il s'agit de *toucher*, sans enfoncer. Un geste est ignoré avec deux doigts, avec la paume, juste après une touche du clavier, quand on clique vraiment, et pendant un jeu en plein écran.
+
+## Notifications
+
+- Elles s'affichent dans l'encoche à la place du coin de l'écran. Un clic ouvre l'app ; laisser la souris dessus les retient.
+- Si plusieurs arrivent ensemble, chacune passe à son tour.
+- Celle d'un site, reçue par un navigateur, montre le nom et le logo de ce site.
+- Celles qui ont des boutons restent aussi dans leur coin, pour pouvoir y répondre.
+
+Demande l'autorisation Accessibilité.
+
+## Volume et luminosité
+
+- Une barre sous l'encoche remplace la bulle de macOS. ⌥⇧ règle par quarts de cran.
+- Elle se glisse à la souris. L'encoche attend qu'elle parte pour s'ouvrir.
+- Encoche masquée, ou jeu en plein écran : les touches retournent à macOS.
+
+Demande l'autorisation Accessibilité.
+
+## Branchements et réseau
+
+- **Appareils** : chargeur, appareil USB, disque, écran, casque, souris, clavier, manette. Un appareil Bluetooth d'un autre genre (montre, imprimante) n'est pas vu.
+- **Wi-Fi et Ethernet** : nom du réseau, public (sans mot de passe) ou privé, temps de réponse et débit. Si le réseau demande de se connecter (hôtel, gare), un bouton ouvre sa page, puis le test reprend seul.
+- **Partage de connexion d'un iPhone** : animation à part et test plus léger, 4 Mo au lieu de 25 au plus. En mode données réduites, aucun test de débit.
+
+## Alertes
+
+| Alerte | Seuil |
+|---|---|
+| Batterie faible | 10 % |
+| Le Mac chauffe | 95 °C, deux fois de suite |
+| Mémoire saturée | Signalée par macOS |
+| Disque presque plein | Moins de 10 Go libres |
+| App gourmande en arrière-plan | Plus de 1,5 W, sur batterie |
+| Son trop fort | Casque sans fil à 80 % pendant 10 secondes, 4 secondes à partir de 95 % |
+
+Le bouton quitte l'app en cause (jamais Terminal ni le Finder), baisse le son à 60 %, ou montre où regarder.
+
+## Claude Code
+
+Le bouton Claude apparaît si une session tourne dans un terminal. La page montre pour chacune si elle travaille, attend une réponse ou se repose, avec sa mémoire et son énergie, programmes lancés compris. Un clic sur une ligne montre sa fenêtre de Terminal.
+
+Au repos, quand rien d'autre ne s'affiche, l'encoche montre une étoile et le nombre de sessions actives.
+
+## Réglages
+
+Clic droit sur l'encoche ouverte : autorisations, notifications, bannière de macOS en plus, nom du Wi-Fi, sessions Claude au repos, son et luminosité, raccourcis du trackpad, alertes, fond d'écran autour de l'encoche en plein écran, ouverture au démarrage, quitter.
+
+## Questions fréquentes
+
+**Les notifications d'une app n'apparaissent pas.** Vérifier qu'elle est autorisée dans Réglages Système › Notifications. macOS ne transmet rien des apps coupées.
+
+**Les SMS n'arrivent pas.** Ils doivent d'abord arriver sur le Mac : sur l'iPhone, Réglages › Apps › Messages › Transfert de SMS.
+
+**Le nom du Wi-Fi manque.** macOS ne le donne qu'avec l'autorisation Localisation. L'app ne demande jamais la position elle-même.
+
+**Un geste du trackpad se déclenche tout seul.** Mettre « Rien » à cet endroit, ou tout éteindre au clic droit.

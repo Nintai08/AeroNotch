@@ -1,0 +1,55 @@
+# Historique
+
+Les versions suivent la forme `majeure.mineure.correctif`. Le code des versions 0.6.1, 0.7.4 et 0.8.0 est disponible par étiquette Git ; les étapes intermédiaires n'ont pas été conservées.
+
+## 0.8.0 — 24 décembre 2026
+
+### Ajouté
+- Raccourcis du trackpad : double touche dans les coins, doigt glissé le long des bords, page de réglage dans le menu des outils.
+- Actions au choix, dont les raccourcis de l'app Raccourcis.
+- Effet de verre et de lumière qui sort du bord de l'écran, à l'endroit du geste.
+- Réglage de la lumière du clavier.
+- Compilation possible sans le certificat de l'auteur.
+- Documentation complète, avec des images refaites par un script.
+
+## 0.7.4 — 23 décembre 2026
+
+### Modifié
+- Les barres de volume et de luminosité passent devant tout le reste, qui revient ensuite avec le temps qu'il lui restait.
+- La barre se glisse à la souris ; l'encoche attend qu'elle parte pour s'ouvrir.
+
+## 0.7.3 — 23 décembre 2026
+- Nouveau logo, dessiné par le code (`Tools/make-icon.swift`).
+
+## 0.7.2 — 23 décembre 2026
+- Une notification reçue par un navigateur montre le nom, le logo et la couleur du site.
+
+## 0.7.1 — 23 décembre 2026
+- Affichage des notifications de l'iPhone, là où macOS les transmet.
+
+## 0.7.0 — 23 décembre 2026
+- Menu d'outils : minuteur, chronomètre, batteries, mémoire, concentration.
+
+## 0.6.1 — 23 décembre 2026
+- Des notifications qui arrivent ensemble passent chacune à leur tour.
+
+## 0.6.0 — 23 décembre 2026
+- Volume et luminosité dans l'encoche, à la place de la bulle de macOS.
+- Minuteur réduit à sa règle.
+
+## 0.5.0 — 23 décembre 2026
+- Sessions Claude Code actives visibles au repos, quand rien d'autre ne s'affiche.
+
+## 0.4.0 — 23 décembre 2026
+- Animations pour tous les périphériques.
+- Connexion Wi-Fi : nom, public ou privé, débit, accès à la page de connexion ; partage de connexion reconnu à part.
+
+## 0.3.0 — 23 décembre 2026
+- Page Claude Code, bouton pour masquer l'encoche, règle du minuteur.
+- Alertes de performance et de son trop fort.
+
+## 0.2.0 — 23 décembre 2026
+- Dépôt et conversion de fichiers, notifications, minuteur, prise en charge de toute lecture audio ou vidéo.
+
+## 0.1.0 — 23 décembre 2026
+- Première version : lecture en cours, verre net, dégradé à la couleur de la pochette.
