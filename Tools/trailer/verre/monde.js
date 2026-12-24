@@ -118,13 +118,14 @@ vec3 border(vec2 p, vec3 c, float aa) {
     }
     return c;
 }
-vec3 gesture(vec2 p, vec3 c, float aa) {   // Le nom, en verre lui aussi. Chaque trait gonfle depuis son milieu, de gauche à droite.
+vec3 gesture(vec2 p, vec3 c, float aa) {   // Le nom, en verre lui aussi. Chaque trait gonfle depuis son milieu ; il naît au centre, là où la goutte est tombée, et ondule avant de se figer.
     c = border(p, c, aa);
     if (signOn < 0.001) return c;
     vec2 q = (p - sign.xy) / sign.z, uv = q / signSize + 0.5;
     if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return c;
-    float k = smoothstep(0.0, 1.0, (signOn * 1.75 - uv.x) / 0.75), half_ = sign.w * 0.5;
+    float k = smoothstep(0.0, 1.0, (signOn * 1.75 - abs(uv.x - 0.5) * 2.0) / 0.75), half_ = sign.w * 0.5;
     if (k < 0.004) return c;
+    uv += (1.0 - k) * vec2(sin(q.y * 0.045 + T * 5.0), 1.3 * sin(q.x * 0.022 - T * 6.0)) * 13.0 / signSize;
     vec2 e = vec2(1.6, 0.0) / signSize;
     float g = (texture(signTex, uv).r + (1.0 - k) * half_) * sign.z;
     vec2 n = vec2(texture(signTex, uv + e.xy).r - texture(signTex, uv - e.xy).r, texture(signTex, uv + e.yx).r - texture(signTex, uv - e.yx).r) / 3.2; n /= max(length(n), 0.35);
@@ -134,10 +135,10 @@ vec3 gesture(vec2 p, vec3 c, float aa) {   // Le nom, en verre lui aussi. Chaque
 }`);
 VERRE = VERRE.replace('* sweep * edge *', '* sweep * 0.10 * edge *').replace('(0.25 + 0.75 * gauss(p.x - (sin(T * 0.9 - 1.5) * 150.0), 70.0))', '(0.03 + 1.25 * gauss(p.x - lamp.x, 34.0))');
 
-// L'écran s'éteint (power.x), et se rallume en onde depuis l'encoche (power.y : le rayon déjà éclairé). night : tout ce qui n'est pas l'écran.
+// L'écran s'éteint (power.x), et se rallume en onde autour de l'impact (power.y : le rayon déjà éclairé). night : tout ce qui n'est pas l'écran.
 const lit = (src, a, b) => { if (src.split(a).length !== 2) throw new Error(a); return src.replace(a, b); };
 VERRE = lit(VERRE, '        s = island(p, s, aa);', '        s = panes(p, s, aa);\n        s = island(p, s, aa);');
-VERRE = lit(VERRE, '        s = gesture(p, s, aa);', '        s = gesture(p, s, aa);\n        if (power.x < 1.0) { float far = power.y - length(p - vec2(0.0, 40.0)); s *= power.x + (1.0 - power.x) * smoothstep(0.0, 300.0, far) * (1.0 + 1.3 * step(1.0, power.y) * gauss(far - 170.0, 110.0)); }');
+VERRE = lit(VERRE, '        s = gesture(p, s, aa);', '        s = gesture(p, s, aa);\n        if (power.x < 1.0) { float far = power.y - length(p - ring.xy); s *= power.x + (1.0 - power.x) * smoothstep(0.0, 300.0, far) * (1.0 + 1.3 * step(1.0, power.y) * gauss(far - 170.0, 110.0)); }');
 VERRE = lit(VERRE, '    float sd = rbox(p - vec2(0.0, 478.0)', '    c *= night;\n    float sd = rbox(p - vec2(0.0, 478.0)');
 VERRE = lit(VERRE, '* 0.35) * bright;', '* 0.35) * bright * max(power.x, smoothstep(100.0, 1300.0, power.y));');
 VERRE = lit(VERRE, '    // Le doigt, une lumière posée sur le trackpad.', '    c *= night;\n    // Le doigt, une lumière posée sur le trackpad.');
