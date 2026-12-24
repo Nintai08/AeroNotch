@@ -144,15 +144,32 @@ final class Claudes: ObservableObject {
         return status == 0 ? info : nil
     }
 
+    /// Le programme qui a lancé celui-ci. Entre un Claude et Terminal il y a « login », qui appartient au système :
+    /// macOS refuse sa fiche complète, mais donne la courte.
+    nonisolated static func parent(_ pid: pid_t) -> pid_t? {
+        var info = proc_bsdshortinfo()
+        let size = Int32(MemoryLayout<proc_bsdshortinfo>.size)
+        return proc_pidinfo(pid, PROC_PIDT_SHORTBSDINFO, 0, &info, size) == size ? pid_t(info.pbsi_ppid) : nil
+    }
+    /// L'app dont ce Claude occupe une fenêtre : Terminal, ou un autre.
+    nonisolated static func owner(_ start: pid_t) -> NSRunningApplication? {
+        var pid = start
+        for _ in 0..<12 {
+            guard let up = parent(pid), up > 1 else { return nil }
+            pid = up
+            if let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy == .regular { return app }
+        }
+        return nil
+    }
+    /// L'encoche se referme : on est parti dans le terminal.
+    var onShow: () -> Void = {}
+
     /// Met la fenêtre de ce Claude devant. macOS demande une fois l'autorisation de piloter Terminal.
     func show(_ window: Window) {
-        var pid = window.id, owner: NSRunningApplication?
-        for _ in 0..<12 {
-            guard let info = Self.bsd(pid), info.pbi_ppid > 1 else { break }
-            pid = pid_t(info.pbi_ppid)
-            if let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy == .regular { owner = app; break }
-        }
-        guard owner?.bundleIdentifier == "com.apple.Terminal" else { owner?.activate(); return }
+        guard let owner = Self.owner(window.id) else { return }
+        onShow()
+        func front() { if let url = owner.bundleURL { NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) } else { owner.activate() } }
+        guard owner.bundleIdentifier == "com.apple.Terminal" else { return front() }
         let script = """
         on run argv
         with timeout of 60 seconds
@@ -161,6 +178,7 @@ final class Claudes: ObservableObject {
                 try
                     repeat with t in tabs of w
                         if tty of t is item 1 of argv then
+                            if miniaturized of w then set miniaturized of w to false
                             set selected of t to true
                             set index of w to 1
                             activate
@@ -179,7 +197,7 @@ final class Claudes: ObservableObject {
         process.arguments = ["-e", script, "/dev/" + window.tty]
         process.standardOutput = FileHandle.nullDevice; process.standardError = FileHandle.nullDevice
         // Refusé : on montre au moins Terminal.
-        process.terminationHandler = { ended in if ended.terminationStatus != 0 { DispatchQueue.main.async { owner?.activate() } } }
+        process.terminationHandler = { ended in if ended.terminationStatus != 0 { DispatchQueue.main.async { front() } } }
         try? process.run()
     }
 }

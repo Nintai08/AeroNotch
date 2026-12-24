@@ -1,26 +1,51 @@
 import SwiftUI
 import NotchCore
 
-/// La page des raccourcis : un trackpad dessiné, dont on touche les coins et les bords pour choisir ce qu'ils font.
+/// La page des raccourcis : un trackpad dessiné, dont on choisit un coin ou un bord, puis le geste, puis l'action.
 struct ShortcutsPage: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var pad: PadModel
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            VStack(spacing: 9) {
+            VStack(spacing: 10) {
                 Surface(pad: pad).frame(width: 196, height: 121)
-                Text(pad.zone.isCorner ? "Touche deux fois un coin" : "Glisse un doigt le long d’un bord").font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.68)).contentTransition(.opacity).fixedSize()
+                Ways(pad: pad)
+                Text(hint).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.68)).contentTransition(.opacity).fixedSize()
             }
-            VStack(alignment: .leading, spacing: 6) {
-                Text(pad.zone.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white).contentTransition(.opacity).padding(.leading, 8)
-                Choices(pad: pad).id(pad.zone.isCorner)
-            }.frame(maxWidth: .infinity, alignment: .leading)
+            Choices(pad: pad).id(pad.way(pad.zone) == .slide).frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.leading, 17).padding(.trailing, 10).padding(.top, 10).frame(maxHeight: .infinity, alignment: .top)
         .animation(.easeOut(duration: 0.18), value: pad.zone)
         .onAppear { Pad.shared.watch(true) }.onDisappear { Pad.shared.watch(false); pad.finger = nil }
-        .task { await pad.readMine() }
+        .task { await pad.readMine() }.task { await pad.readApps() }
+    }
+    private var hint: String {
+        switch (pad.zone.isCorner, pad.way(pad.zone)) {
+        case (_, .slide): "Glisse un doigt le long du bord"
+        case (true, .twice): "Touche deux fois le coin"
+        case (true, .thrice): "Touche trois fois le coin"
+        case (false, _): "Touche deux fois contre le bord"
+        }
+    }
+
+    // MARK: Le geste
+
+    private struct Ways: View {
+        @ObservedObject var pad: PadModel
+        @Namespace private var space
+        var body: some View {
+            let corner = pad.zone.isCorner, now = pad.way(pad.zone)
+            HStack(spacing: 0) {
+                ForEach(corner ? [Way.twice, .thrice] : [.slide, .twice], id: \.self) { way in
+                    let on = way == now
+                    Button { withAnimation(.spring(duration: 0.32, bounce: 0.2)) { if corner { pad.cornerWay = way } else { pad.edgeWay = way } } } label: {
+                        Text(way.name).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.white.opacity(on ? 1 : 0.62)).frame(width: 78, height: 22)
+                            .background { if on { Capsule().fill(.white.opacity(0.22)).matchedGeometryEffect(id: "choix", in: space) } }.contentShape(Capsule())
+                    }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }.padding(2).background(Capsule().fill(.white.opacity(0.09)))
+        }
     }
 
     // MARK: Le dessin
@@ -61,14 +86,14 @@ struct ShortcutsPage: View {
         let zone: Zone
         @State private var over = false
         var body: some View {
-            let act = pad.act(zone), here = pad.zone == zone, lit = pad.lit == zone, off = act == .none
+            let act = pad.act(Place(zone, pad.way(zone))), here = pad.zone == zone, lit = pad.lit == zone, off = act == .none
             let shape = RoundedRectangle(cornerRadius: zone.isCorner ? 11 : 9, style: .continuous)
             Button { withAnimation(.spring(duration: 0.3, bounce: 0.25)) { pad.zone = zone } } label: {
                 ZStack {
                     shape.fill(act.tone.opacity(lit ? 0.85 : here ? 0.42 : over ? 0.26 : off ? 0.05 : 0.15))
                     if here { shape.strokeBorder(act.tone.opacity(0.95), lineWidth: 1.4) }
                     if off { Capsule().fill(.white.opacity(0.35)).frame(width: 9, height: 2) }
-                    else { Image(systemName: act.symbol).font(.system(size: zone.isCorner ? 14 : 10.5, weight: .semibold)).foregroundStyle(here || lit ? .white : act.tone).contentTransition(.symbolEffect(.replace)) }
+                    else { ActIcon(act: act, size: zone.isCorner ? 14 : 10.5, color: here || lit ? .white : act.tone) }
                 }
                 .frame(width: zone.isCorner ? 38 : zone.upright ? 20 : 66, height: zone.isCorner ? 34 : zone.upright ? 37 : 20)
                 .shadow(color: act.tone.opacity(lit ? 0.9 : 0), radius: 9).contentShape(shape)
@@ -82,23 +107,57 @@ struct ShortcutsPage: View {
 
     private struct Choices: View {
         @ObservedObject var pad: PadModel
+        @State private var group = Act.Group.windows
+        private var chosen: Act { pad.act(pad.place) }
+        private var groups: [Act.Group] { Act.Group.allCases.filter { $0 != .mine || !pad.mine.isEmpty } }
+        private var acts: [Act] {
+            if pad.way(pad.zone) == .slide { return Act.sliders }
+            switch group { case .apps: return pad.apps; case .mine: return pad.mine; default: return Act.list(group) }
+        }
         var body: some View {
-            let corner = pad.zone.isCorner, chosen = pad.act(pad.zone)
-            ScrollViewReader { reader in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 1) {
-                        ForEach((corner ? Act.quick : Act.sliders) + [.none]) { Row(act: $0, on: $0.id == chosen.id, pick: pad.set) }
-                        if corner, !pad.mine.isEmpty {
-                            Text("App Raccourcis").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.55)).padding(.leading, 8).padding(.top, 8).padding(.bottom, 2)
-                            ForEach(pad.mine) { Row(act: $0, on: $0.id == chosen.id, pick: pad.set) }
-                        }
-                    }.padding(.bottom, 14)
+            let sliding = pad.way(pad.zone) == .slide
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 6) {
+                    Text(pad.zone.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white).contentTransition(.opacity).lineLimit(1)
+                    Spacer(minLength: 0)
+                    if chosen != .none {
+                        Button { pad.set(.none) } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.75)).frame(width: 18, height: 18).background(Circle().fill(.white.opacity(0.14))).contentShape(Circle()) }
+                            .buttonStyle(Squeeze()).help("Ne rien faire ici").accessibilityLabel("Ne rien faire ici").transition(.scale.combined(with: .opacity))
+                    }
+                }.padding(.leading, 8).padding(.trailing, 6).frame(height: 18)
+                if !sliding {
+                    HStack(spacing: 0) { ForEach(groups, id: \.self) { one in Chip(group: one, on: one == group) { withAnimation(.easeOut(duration: 0.18)) { group = one } }.frame(maxWidth: .infinity) } }
                 }
-                .scrollIndicators(.never)
-                .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.86), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
-                .onAppear { reader.scrollTo(chosen.id, anchor: .center) }
-                .onChange(of: pad.zone) { withAnimation(.easeOut(duration: 0.25)) { reader.scrollTo(pad.act(pad.zone).id, anchor: .center) } }
+                ScrollViewReader { reader in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 1) {
+                            if !sliding { Text(group.name).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.58)).padding(.leading, 8).padding(.bottom, 2) }
+                            ForEach(acts) { Row(act: $0, on: $0.id == chosen.id, pick: pad.set) }
+                        }.padding(.bottom, 16)
+                    }
+                    .scrollIndicators(.never)
+                    .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.86), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                    .onAppear { follow(); show(reader) }
+                    .onChange(of: pad.place) { withAnimation(.easeOut(duration: 0.2)) { follow() }; show(reader) }
+                    .onChange(of: pad.apps) { show(reader) }
+                    .id(group)
+                }
             }
+        }
+        /// La famille de l'action déjà choisie s'ouvre toute seule.
+        private func follow() { if let its = chosen.group { group = its } }
+        private func show(_ reader: ScrollViewProxy) { let id = chosen.id; DispatchQueue.main.async { reader.scrollTo(id, anchor: .center) } }
+    }
+    private struct Chip: View {
+        let group: Act.Group
+        let on: Bool
+        let pick: () -> Void
+        @State private var over = false
+        var body: some View {
+            Button(action: pick) {
+                Image(systemName: group.symbol).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(on ? .white : Color(group.rgb).opacity(over ? 1 : 0.8))
+                    .frame(width: 21, height: 21).background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(on ? Color(group.rgb).opacity(0.42) : .white.opacity(over ? 0.12 : 0))).contentShape(Rectangle())
+            }.buttonStyle(Squeeze()).onHover { over = $0 }.animation(.easeOut(duration: 0.14), value: over).help(group.name).accessibilityLabel(group.name).accessibilityAddTraits(on ? .isSelected : [])
         }
     }
     private struct Row: View {
@@ -109,7 +168,7 @@ struct ShortcutsPage: View {
         var body: some View {
             Button { pick(act) } label: {
                 HStack(spacing: 7) {
-                    Image(systemName: act.symbol).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(act.tone).frame(width: 20)
+                    ActIcon(act: act, size: 11.5).frame(width: 20)
                     Text(act.name).font(.system(size: 12.5, weight: on ? .semibold : .medium)).foregroundStyle(.white.opacity(on || over ? 1 : 0.82)).lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: 0)
                     if on { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(act.tone) }

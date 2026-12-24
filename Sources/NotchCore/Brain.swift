@@ -161,7 +161,7 @@ public struct Metrics: Equatable, Sendable {
             case .batteries: return Box(width: Self.openWidth, height: bar + 116, radius: 34)
             case .memory: return Box(width: Self.openWidth, height: bar + 128, radius: 34)
             case .focus: return Box(width: Self.openWidth, height: bar + (c.focus ? 96 : 138), radius: 34)
-            case .shortcuts: return Box(width: Self.openWidth, height: bar + 176, radius: 34)
+            case .shortcuts: return Box(width: Self.openWidth, height: bar + 218, radius: 34)
             // Au-delà de quatre, la liste défile.
             case .claude: return Box(width: Self.openWidth, height: bar + 58 + 46 * Double(min(4, max(1, c.claudes))) + 12, radius: 34)
             }

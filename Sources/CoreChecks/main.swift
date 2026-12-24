@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import NotchCore
 
@@ -291,12 +292,15 @@ do {
         return out
     }
     func tap(_ x: Double, _ y: Double, wait: Double = 0.12, time: Double = 0.08) -> (from: (Double, Double), to: (Double, Double), time: Double, wait: Double) { ((x, y), (x + 0.004, y), time, wait) }
-    var g = Gestures()
+    /// Comme au départ : deux touches dans les coins, glissés aux bords.
+    let simple = Set(Place.all.filter { $0.way == ($0.zone.isCorner ? .twice : .slide) })
+    func fresh(_ live: Set<Place>? = nil) -> Gestures { var g = Gestures(); g.live = live ?? simple; return g }
+    var g = fresh()
     check("double touche dans chaque coin", play(&g, [tap(0.05, 0.95), tap(0.06, 0.93)]) == [.tap(.topLeft)] && play(&g, [tap(0.95, 0.95), tap(0.95, 0.95)]) == [.tap(.topRight)]
         && play(&g, [tap(0.04, 0.06), tap(0.05, 0.06)]) == [.tap(.bottomLeft)] && play(&g, [tap(0.96, 0.05), tap(0.96, 0.05)]) == [.tap(.bottomRight)])
-    check("une seule touche ne fait rien", play(&g, [tap(0.05, 0.95)]).isEmpty); g = Gestures()
-    check("trop espacées, non plus", play(&g, [tap(0.05, 0.95), tap(0.05, 0.95, wait: 0.6)]).isEmpty); g = Gestures()
-    check("deux coins différents non plus", play(&g, [tap(0.05, 0.95), tap(0.95, 0.95)]).isEmpty); g = Gestures()
+    check("une seule touche ne fait rien", play(&g, [tap(0.05, 0.95)]).isEmpty); g = fresh()
+    check("trop espacées, non plus", play(&g, [tap(0.05, 0.95), tap(0.05, 0.95, wait: 0.6)]).isEmpty); g = fresh()
+    check("deux coins différents non plus", play(&g, [tap(0.05, 0.95), tap(0.95, 0.95)]).isEmpty); g = fresh()
     check("un doigt posé longtemps non plus", play(&g, [tap(0.05, 0.95, time: 0.5), tap(0.05, 0.95, time: 0.5)]).isEmpty)
     check("au milieu, rien", play(&g, [tap(0.5, 0.5), tap(0.5, 0.5)]).isEmpty)
     check("quatre touches font deux fois, pas trois", play(&g, Array(repeating: tap(0.05, 0.95), count: 4)) == [.tap(.topLeft), .tap(.topLeft)])
@@ -314,11 +318,39 @@ do {
     check("une paume non plus", play(&g, [((0.98, 0.2), (0.98, 0.9), 0.5, 1)], width: 24).isEmpty)
     // Partir d'un coin en longeant le bord, c'est un glissé, pas une touche.
     check("un glissé peut partir d'un coin", play(&g, [((0.98, 0.04), (0.98, 0.8), 0.4, 1)]).last == .end(.right))
-    g.live = [.topLeft]
+    g.live = [Place(.topLeft, .twice)]
     check("un endroit sans action reste tranquille", play(&g, [((0.98, 0.2), (0.98, 0.9), 0.5, 1), tap(0.95, 0.95), tap(0.95, 0.95)]).isEmpty && play(&g, [tap(0.05, 0.95), tap(0.05, 0.95)]) == [.tap(.topLeft)])
-    g = Gestures(); _ = g.frame([Finger(x: 0.98, y: 0.3)], now: 0); _ = g.frame([Finger(x: 0.98, y: 0.5)], now: 0.1)
+    g = fresh(); _ = g.frame([Finger(x: 0.98, y: 0.3)], now: 0); _ = g.frame([Finger(x: 0.98, y: 0.5)], now: 0.1)
     check("un clic arrête le glissé", g.cancel() == [.end(.right)] && g.frame([Finger(x: 0.98, y: 0.7)], now: 0.2).isEmpty && g.frame([], now: 0.3).isEmpty)
-    g = Gestures(); _ = play(&g, [tap(0.05, 0.95)]); _ = g.cancel(); check("un double clic appuyé n'est pas une double touche", play(&g, [tap(0.05, 0.95, wait: 0.05)]).isEmpty)
+    g = fresh(); _ = play(&g, [tap(0.05, 0.95)]); _ = g.cancel(); check("un double clic appuyé n'est pas une double touche", play(&g, [tap(0.05, 0.95, wait: 0.05)]).isEmpty)
+
+    // Trois touches, et deux touches là où trois existent
+    let both: Set<Place> = [Place(.topLeft, .twice), Place(.topLeft, .thrice)], corner = tap(0.05, 0.95)
+    g = fresh(both); check("trois touches font la triple, sans la double", play(&g, [corner, corner, corner]) == [.triple(.topLeft)] && g.waiting == nil)
+    g = fresh(both); check("deux touches attendent la troisième", play(&g, [corner, corner]).isEmpty && g.waiting != nil)
+    if let turn = g.waiting { check("elle ne vient pas : c'étaient deux touches", g.expire(turn) == [.tap(.topLeft)] && g.waiting == nil && g.expire(turn).isEmpty) }
+    g = fresh(both); _ = play(&g, [corner, corner]); let asked = g.waiting ?? -1; _ = g.frame([Finger(x: 0.05, y: 0.95)], now: 20)
+    check("un doigt reposé fait patienter", g.expire(asked).isEmpty && g.waiting == asked)
+    check("s'il part ailleurs, c'étaient deux touches", g.frame([Finger(x: 0.4, y: 0.6)], now: 20.1) == [.tap(.topLeft)] && g.frame([], now: 20.2).isEmpty)
+    g = fresh(both); check("deux touches puis un autre coin", play(&g, [corner, corner, tap(0.95, 0.05)]) == [.tap(.topLeft)])
+    g = fresh(both); _ = play(&g, [corner, corner]); let clicked = g.waiting ?? -1; check("un clic annule l'attente", g.cancel().isEmpty && g.expire(clicked).isEmpty)
+    g = fresh([Place(.topLeft, .thrice)]); check("trois touches seules : deux ne font rien", play(&g, [corner, corner]).isEmpty && g.waiting == nil && play(&g, [tap(0.05, 0.95, wait: 1), corner, corner]) == [.triple(.topLeft)])
+    g = fresh(both); check("quatre touches font une triple, pas plus", play(&g, [corner, corner, corner, corner]) == [.triple(.topLeft)])
+    // Deux touches contre un bord
+    g = fresh([Place(.bottom, .twice), Place(.right, .twice), Place(.right, .slide)])
+    check("deux touches en bas", play(&g, [tap(0.5, 0.04), tap(0.5, 0.04)]) == [.tap(.bottom)])
+    check("deux touches à droite, et le glissé reste un glissé", play(&g, [tap(0.985, 0.5, wait: 1), tap(0.985, 0.5)]) == [.tap(.right)] && play(&g, [((0.98, 0.2), (0.98, 0.9), 0.5, 1)]).last == .end(.right))
+    check("le coin passe avant le bord", play(&g, [tap(0.98, 0.04, wait: 1), tap(0.98, 0.04)]).isEmpty)
+    check("un endroit se range et se relit", Place.all.count == 16 && Place.all.allSatisfy { Place(key: $0.key) == $0 } && Place(key: "topLeft") == nil)
+}
+
+// Ranger une fenêtre
+do {
+    let area = CGRect(x: 0, y: 33, width: 1471, height: 860), window = CGRect(x: 300, y: 200, width: 700, height: 500)
+    let l = Tile.left.frame(of: window, in: area), r = Tile.right.frame(of: window, in: area), t = Tile.top.frame(of: window, in: area), b = Tile.bottom.frame(of: window, in: area)
+    check("les moitiés se touchent et remplissent l'écran", l.maxX == r.minX && l.minX == area.minX && r.maxX == area.maxX && l.height == area.height && t.maxY == b.minY && t.minY == area.minY && b.maxY == area.maxY)
+    let c = Tile.center.frame(of: window, in: area), big = Tile.center.frame(of: CGRect(x: 0, y: 0, width: 3000, height: 2000), in: area)
+    check("centrer garde la taille, sans dépasser l'écran", c.size == window.size && abs(c.midX - area.midX) <= 1 && abs(c.midY - area.midY) <= 1 && area.contains(big))
 }
 
 // Outils

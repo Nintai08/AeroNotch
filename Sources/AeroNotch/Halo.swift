@@ -10,10 +10,11 @@ final class Halo {
     /// Essais : l'effet reste affiché.
     var frozen = false
 
-    /// Une double touche dans un coin.
-    func show(_ act: Act, name: String? = nil, symbol: String? = nil, in zone: Zone) {
+    /// Des touches dans un coin, ou contre un bord.
+    func show(_ act: Act, name: String? = nil, symbol: String? = nil, color: RGB? = nil, in zone: Zone) {
         place(zone)
-        model.level = nil; model.bare = false; model.name = name ?? act.name; model.symbol = symbol ?? act.symbol; model.rgb = act.rgb
+        model.level = nil; model.bare = false; model.name = name ?? act.name; model.symbol = symbol ?? act.symbol; model.rgb = color ?? act.rgb
+        model.icon = symbol == nil ? act.icon : nil; model.at = 0.5; model.touching = true
         appear(); fade(after: 1.15)
     }
     /// Une barre au bord. at : où est le doigt, de 0 à 1.
@@ -45,7 +46,7 @@ final class Halo {
     private func place(_ zone: Zone) {
         // L'écran où est le pointeur.
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }) ?? NSScreen.main else { return }
-        let f = screen.frame, size: CGSize = zone.isCorner ? CGSize(width: 620, height: 460) : zone.upright ? CGSize(width: 320, height: f.height) : CGSize(width: f.width, height: 280)
+        let f = screen.frame, size: CGSize = zone.isCorner ? CGSize(width: 620, height: 460) : zone.upright ? CGSize(width: 420, height: f.height) : CGSize(width: f.width, height: 280)
         let x = [.topRight, .bottomRight, .right].contains(zone) ? f.maxX - size.width : f.minX, y = [.topLeft, .topRight, .top].contains(zone) ? f.maxY - size.height : f.minY
         if panel == nil {
             let new = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -57,6 +58,7 @@ final class Halo {
         }
         if model.zone != zone { var quiet = Transaction(); quiet.disablesAnimations = true; withTransaction(quiet) { model.shown = false; model.zone = zone } }
         model.size = size
+        model.under = zone == .top ? screen.safeAreaInsets.top : 0
         panel?.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
         if let panel { Spaces.float(panel) }
     }
@@ -72,6 +74,9 @@ final class HaloModel: ObservableObject {
     @Published var level: Level?
     @Published var name = ""
     @Published var symbol = ""
+    @Published var icon: NSImage?
+    /// La hauteur de l'encoche, quand le verre sort de derrière elle.
+    @Published var under: CGFloat = 0
     @Published var rgb = RGB(1, 1, 1)
     @Published var pulse = 0
     /// La lumière seule : l'encoche montre déjà la barre.
@@ -169,7 +174,7 @@ struct HaloView: View {
     // MARK: Le verre
 
     private var seen: CGSize {
-        if zone.isCorner { return CGSize(width: min(300, 78 + ceil((model.name as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 14, weight: .semibold)]).width)), height: 62) }
+        if model.level == nil { return CGSize(width: min(300, 78 + ceil((model.name as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 14, weight: .semibold)]).width)), height: 62 + model.under) }
         return zone.upright ? CGSize(width: 62, height: 236) : CGSize(width: 280, height: 56)
     }
     private var pill: some View {
@@ -181,7 +186,7 @@ struct HaloView: View {
         let hidden = !model.shown && !still
         return ZStack(alignment: anchor) {
             glass(radius).frame(width: full.width, height: full.height).offset(push)
-            content.frame(width: seen.width, height: seen.height)
+            content.frame(width: seen.width, height: seen.height - (model.level == nil ? model.under : 0)).padding(.top, model.level == nil ? model.under : 0)
         }
         .frame(width: seen.width, height: seen.height, alignment: anchor)
         .offset(hidden ? away : .zero).opacity(model.shown ? 1 : 0)
@@ -212,7 +217,8 @@ struct HaloView: View {
             if zone.upright { Upright(level: level).padding(.vertical, 18) } else { LevelView(level: level, sliding: true).frame(height: 30).padding(.horizontal, 6) }
         } else {
             HStack(spacing: 10) {
-                Image(systemName: model.symbol).font(.system(size: 19, weight: .semibold)).foregroundStyle(tone).frame(width: 28).contentTransition(.symbolEffect(.replace))
+                if let icon = model.icon { Image(nsImage: icon).resizable().interpolation(.high).frame(width: 30, height: 30) }
+                else { Image(systemName: model.symbol).font(.system(size: 19, weight: .semibold)).foregroundStyle(tone).frame(width: 28).contentTransition(.symbolEffect(.replace)) }
                 Text(model.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).lineLimit(1).fixedSize(horizontal: model.name.count < 26, vertical: false)
             }.padding(.horizontal, 18).shadow(color: .black.opacity(0.5), radius: 5)
         }
@@ -224,7 +230,7 @@ struct HaloView: View {
         @Environment(\.accessibilityReduceMotion) private var still
         var body: some View {
             VStack(spacing: 10) {
-                Text("\(Int((level.value * 100).rounded()))").font(.system(size: 14, weight: .semibold, design: .rounded).monospacedDigit()).foregroundStyle(.white.opacity(level.muted ? 0.5 : 0.96)).fixedSize()
+                Text(level.text).font(.system(size: 14, weight: .semibold, design: .rounded).monospacedDigit()).foregroundStyle(.white.opacity(level.muted ? 0.5 : 0.96)).fixedSize()
                 GeometryReader { space in
                     ZStack(alignment: .bottom) {
                         Capsule().fill(.white.opacity(0.18))

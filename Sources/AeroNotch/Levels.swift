@@ -3,7 +3,7 @@ import NotchCore
 
 /// Un niveau à montrer.
 struct Level: Equatable {
-    enum Kind: Equatable { case volume, brightness, keyboard }
+    enum Kind: Equatable { case volume, brightness, keyboard, track, mic }
     let kind: Kind
     var value: Double
     var muted = false
@@ -14,6 +14,10 @@ struct Level: Equatable {
     var gear: String?
     /// Change à chaque appui au bout de la course : la barre fait un petit rebond.
     var bump = 0
+    /// Un morceau : sa durée, en secondes.
+    var length = 0.0
+    var text: String { kind == .track ? clock(value * length) : "\(Int((value * 100).rounded()))" }
+    var name: String { switch kind { case .volume: muted ? "Son coupé" : "Volume"; case .brightness: "Luminosité"; case .keyboard: "Lumière du clavier"; case .track: "Avancement du morceau"; case .mic: "Niveau du micro" } }
 }
 
 /// Les touches de volume et de luminosité. On les prend à la place de macOS, qui n'affiche alors pas sa bulle ;
@@ -28,6 +32,8 @@ final class Levels {
     var dry = false
     var free: () -> Bool = { false }
     var onLevel: (Level) -> Void = { _ in }
+    /// Le morceau en cours, et comment y avancer.
+    var track: () -> Track? = { nil }, seek: (Double) -> Void = { _ in }
     private(set) var tapped = false
 
     private let sound: Sound
@@ -97,9 +103,25 @@ final class Levels {
             return Level(kind: .volume, value: value, muted: value < 0.001, symbol: value < 0.001 ? "speaker.slash.fill" : v.headphones ?? "speaker.wave.3.fill", ears: v.headphones != nil, gear: v.headphones)
         case .brightness: return (dry ? dryLight ?? Light.value : Light.value).map { Level(kind: .brightness, value: $0, symbol: "sun.max.fill") }
         case .keyboard: return (dry ? dryKeys ?? Keys.value : Keys.value).map { Level(kind: .keyboard, value: $0, symbol: "light.max") }
+        case .track:
+            guard let track = track(), track.controllable, track.duration > 1 else { return nil }
+            return Level(kind: .track, value: track.position(at: Date().timeIntervalSince1970) / track.duration, symbol: "music.note", length: track.duration)
+        case .mic: return (dry ? dryGain ?? Sound.gain() : Sound.gain()).map { Level(kind: .mic, value: $0, symbol: "mic.fill") }
         }
     }
-    private var dryKeys: Double?
+    private var dryKeys: Double?, dryGain: Double?
+    /// Chercher dans un morceau à chaque millimètre le ferait bégayer : cinq fois par seconde suffisent.
+    private var goal: Double?, seeking = false
+    private func go(_ seconds: Double) {
+        goal = seconds
+        guard !seeking else { return }
+        seeking = true; hop()
+    }
+    private func hop() {
+        guard let to = goal else { seeking = false; return }
+        goal = nil; seek(to)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.hop() }
+    }
     /// Règle pour de vrai, sans rien afficher, et rend le niveau obtenu.
     func apply(_ level: Level, _ value: Double) -> Level {
         let value = value < 0.008 ? 0 : value > 0.992 ? 1 : value
@@ -113,6 +135,8 @@ final class Levels {
             level.symbol = level.muted ? "speaker.slash.fill" : level.gear ?? "speaker.wave.3.fill"
         case .brightness: if dry { dryLight = value } else { Light.set(value) }
         case .keyboard: if dry { dryKeys = value } else { Keys.set(value) }
+        case .track: if !dry { go(value * level.length) }
+        case .mic: if dry { dryGain = value } else { sound.setGain(value) }
         }
         // Un petit cran sous le doigt, une fois, en arrivant au bout.
         if value == 0 || value == 1 { if ends != value { ends = value; NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) } } else { ends = nil }

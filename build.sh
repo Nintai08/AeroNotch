@@ -5,7 +5,7 @@
 #   ./build.sh --dmg      → version finale et son installeur, build/Aero-Notch.dmg, sans rien installer
 set -euo pipefail
 cd "$(dirname "$0")"
-APP_NAME="Aero Notch"; BUNDLE_ID="fr.alexismarx.aeronotch"; VERSION="0.8.1"
+APP_NAME="Aero Notch"; BUNDLE_ID="fr.alexismarx.aeronotch"; VERSION="0.9.0"
 IDENTITY="${IDENTITY:-Nuuki Cyril Local Signing}"; OUT="build/$APP_NAME.app"
 # Sans certificat, l'app marche aussi, mais macOS redemande les autorisations après chaque nouvelle version.
 security find-identity -p codesigning | grep -qF "$IDENTITY" || IDENTITY="-"
@@ -47,6 +47,7 @@ cat > "$OUT/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>26.0</string>
   <key>LSUIElement</key><true/>
   <key>NSAppleEventsUsageDescription</key><string>Aero Notch range tes notes dans l’app Notes et montre la fenêtre de Terminal que tu choisis.</string>
+  <key>NSBluetoothAlwaysUsageDescription</key><string>Pour allumer ou éteindre le Bluetooth avec un raccourci du trackpad.</string>
   <key>NSLocationUsageDescription</key><string>Apple ne donne le nom du Wi-Fi qu’avec cette autorisation. Aero Notch ne demande jamais ta position.</string>
   <key>NSLocationWhenInUseUsageDescription</key><string>Apple ne donne le nom du Wi-Fi qu’avec cette autorisation. Aero Notch ne demande jamais ta position.</string>
   <key>NSAppTransportSecurity</key><dict>

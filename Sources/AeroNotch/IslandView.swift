@@ -72,7 +72,7 @@ struct IslandView: View {
         return Color(RGB(h: v.h, s: v.s * 0.88, b: min(1, v.b * amount)))
     }
     /// Le minuteur et Claude ont leur couleur ; le reste suit la pochette.
-    private var pageRGB: RGB? { face == .level ? (model.level?.kind == .brightness ? RGB(0.30, 0.22, 0.07) : model.level?.kind == .keyboard ? RGB(0.06, 0.20, 0.27) : RGB(0.12, 0.12, 0.14)) : face == .claude ? Page.claude.glow : face == .open ? model.page.glow : nil }
+    private var pageRGB: RGB? { face == .level ? (model.level?.kind == .brightness ? RGB(0.30, 0.22, 0.07) : model.level?.kind == .keyboard ? RGB(0.06, 0.20, 0.27) : model.level?.kind == .track ? RGB(0.27, 0.09, 0.16) : model.level?.kind == .mic ? RGB(0.06, 0.24, 0.17) : RGB(0.12, 0.12, 0.14)) : face == .claude ? Page.claude.glow : face == .open ? model.page.glow : nil }
     private var dense: Bool { face == .announce || face == .level || face == .notice || face == .message }
 
     // MARK: Le contenu

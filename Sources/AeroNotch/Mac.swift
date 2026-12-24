@@ -112,6 +112,9 @@ final class Sound: @unchecked Sendable {
             where_ = Self.address(kAudioHardwarePropertyDevices)
             AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &where_, queue) { [weak self] _, _ in self?.tellDevices() }
             tellDevices()
+            followMic()
+            where_ = Self.address(kAudioHardwarePropertyDefaultInputDevice)
+            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &where_, queue) { [weak self] _, _ in self?.followMic() }
         }
     }
     private func tellDevices() { let list = Self.gear(); DispatchQueue.main.async { MainActor.assumeIsolated { self.onDevices(list) } } }
@@ -281,6 +284,75 @@ final class Sound: @unchecked Sendable {
     }
 
     // Le micro
+    /// Le micro vient d'être coupé ou rouvert, par nous ou par une autre app. nil : il ne se coupe pas.
+    var onMic: @MainActor (Bool?) -> Void = { _ in }
+    private var mic: AudioDeviceID = 0, told: Bool??
+    private lazy var micBlock: AudioObjectPropertyListenerBlock = { [weak self] _, _ in self?.tellMic() }
+    private static let inSide = kAudioDevicePropertyScopeInput
+    /// Suit le micro actuel : on ne lit que ses réglages, jamais ce qu'il entend.
+    private func followMic() {
+        let new = Self.device(kAudioHardwarePropertyDefaultInputDevice)
+        if new != mic {
+            for what in [kAudioDevicePropertyMute, kAudioDevicePropertyVolumeScalar] {
+                var where_ = Self.address(what, Self.inSide)
+                if mic != 0 { AudioObjectRemovePropertyListenerBlock(mic, &where_, queue, micBlock) }
+                if new != 0 { AudioObjectAddPropertyListenerBlock(new, &where_, queue, micBlock) }
+            }
+            mic = new
+        }
+        tellMic()
+    }
+    private func tellMic() {
+        let now = readMuted()
+        guard told != .some(now) else { return }
+        told = .some(now)
+        DispatchQueue.main.async { MainActor.assumeIsolated { self.onMic(now) } }
+    }
+    /// Une app écoute le micro en ce moment : un appel, un enregistrement.
+    func micUsed(_ done: @escaping @MainActor (Bool) -> Void) {
+        queue.async { [self] in let used = Self.get(mic, kAudioDevicePropertyDeviceIsRunningSomewhere, kAudioObjectPropertyScopeGlobal, UInt32(0)) == 1; DispatchQueue.main.async { MainActor.assumeIsolated { done(used) } } }
+    }
+    /// Le niveau du micro, de 0 à 1 ; nil s'il ne se règle pas.
+    static func gain() -> Double? {
+        let mic = device(kAudioHardwarePropertyDefaultInputDevice)
+        var where_ = address(kAudioDevicePropertyVolumeScalar, inSide), can = DarwinBoolean(false)
+        guard mic != 0, AudioObjectIsPropertySettable(mic, &where_, &can) == noErr, can.boolValue else { return nil }
+        return get(mic, kAudioDevicePropertyVolumeScalar, inSide, Float32(0)).map(Double.init)
+    }
+    func setGain(_ value: Double) {
+        queue.async {
+            var where_ = Self.address(kAudioDevicePropertyVolumeScalar, Self.inSide), value = Float32(value)
+            AudioObjectSetPropertyData(Self.device(kAudioHardwarePropertyDefaultInputDevice), &where_, 0, nil, UInt32(MemoryLayout<Float32>.size), &value)
+        }
+    }
+
+    // La sortie du son
+    /// Les sorties qu'on peut choisir, sans celles que fabriquent les logiciels.
+    static func outputs() -> [(id: AudioDeviceID, name: String)] {
+        var where_ = address(kAudioHardwarePropertyDevices), size: UInt32 = 0
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        guard AudioObjectGetPropertyDataSize(system, &where_, 0, nil, &size) == noErr, size > 0 else { return [] }
+        var ids = [AudioDeviceID](repeating: 0, count: Int(size) / MemoryLayout<AudioDeviceID>.size)
+        guard AudioObjectGetPropertyData(system, &where_, 0, nil, &size, &ids) == noErr else { return [] }
+        return ids.filter { id in
+            var streams = address(kAudioDevicePropertyStreams, outSide), room: UInt32 = 0
+            let kind = get(id, kAudioDevicePropertyTransportType, kAudioObjectPropertyScopeGlobal, UInt32(0)) ?? 0
+            return AudioObjectGetPropertyDataSize(id, &streams, 0, nil, &room) == noErr && room > 0 && ![kAudioDeviceTransportTypeVirtual, kAudioDeviceTransportTypeAggregate, kAudioDeviceTransportTypeAutoAggregate].contains(kind)
+        }.map { ($0, name($0)) }
+    }
+    /// Passe à la sortie suivante et donne son nom ; nil s'il n'y en a qu'une.
+    func nextOutput(_ done: @escaping @MainActor (String?) -> Void) {
+        queue.async {
+            let all = Self.outputs(), now = Self.device(kAudioHardwarePropertyDefaultOutputDevice)
+            var chosen: String?
+            if all.count > 1 {
+                let next = all[((all.firstIndex { $0.id == now } ?? -1) + 1) % all.count]
+                var where_ = Self.address(kAudioHardwarePropertyDefaultOutputDevice), id = next.id
+                if AudioObjectSetPropertyData(AudioObjectID(kAudioObjectSystemObject), &where_, 0, nil, UInt32(MemoryLayout<AudioDeviceID>.size), &id) == noErr { chosen = next.name }
+            }
+            DispatchQueue.main.async { MainActor.assumeIsolated { done(chosen) } }
+        }
+    }
     private func readMuted() -> Bool? {
         let mic = Self.device(kAudioHardwarePropertyDefaultInputDevice)
         guard mic != 0 else { return nil }

@@ -27,7 +27,7 @@ Trois modules, sans dépendance externe :
 
 - **NotchCore** décide quoi montrer, quand et à quelle taille. Il ne connaît ni l'écran ni l'heure : on les lui donne. C'est ce qui permet de tout vérifier sans interface.
 - **AeroNotch** lit le système, dessine et exécute les actions.
-- **CoreChecks** est un petit programme de 279 vérifications, car XCTest n'existe pas sans Xcode.
+- **CoreChecks** est un petit programme de 294 vérifications, car XCTest n'existe pas sans Xcode.
 
 ## Les visages
 
@@ -105,7 +105,7 @@ Une barre de volume repousse ce qu'elle recouvre : chaque annonce garde le temps
 | MediaRemote | Lecture en cours | Plus de détails sur le morceau |
 | SkyLight | Fenêtres au-dessus des espaces | L'encoche ne suit plus le plein écran |
 | MultitouchSupport | Doigts sur le trackpad | Plus de raccourcis du trackpad |
-| DisplayServices, CoreBrightness | Lumière de l'écran et du clavier | Plus de réglage de la lumière |
+| DisplayServices, CoreBrightness | Lumière de l’écran et du clavier, Night Shift, True Tone | Plus de réglage de la lumière |
 | login | Verrouiller l'écran | Plus d'action « Verrouiller » |
 
 ## Développer

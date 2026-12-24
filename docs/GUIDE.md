@@ -7,6 +7,7 @@
 - [Outils](#outils)
 - [Raccourcis du trackpad](#raccourcis-du-trackpad)
 - [Notifications](#notifications)
+- [Micro coupé](#micro-coupé)
 - [Volume et luminosité](#volume-et-luminosité)
 - [Branchements et réseau](#branchements-et-réseau)
 - [Alertes](#alertes)
@@ -89,7 +90,9 @@ Un temps en cours reste visible à côté de l'encoche. S'il y en a plusieurs, l
 
 ## Raccourcis du trackpad
 
-Dans **Outils › Raccourcis**, cliquer sur un coin ou un bord du trackpad dessiné, puis choisir son action. Le dessin montre le doigt en direct.
+Dans **Outils › Raccourcis**, cliquer sur un coin ou un bord du trackpad dessiné, choisir le geste sous le dessin, puis l'action. Le dessin montre le doigt en direct. La croix vide l'emplacement.
+
+Chaque coin répond à **deux** et à **trois touches** ; chaque bord à un doigt **glissé** et à **deux touches**. Cela fait 16 emplacements.
 
 | Endroit | Geste | Au départ |
 |---|---|---|
@@ -102,7 +105,23 @@ Dans **Outils › Raccourcis**, cliquer sur un coin ou un bord du trackpad dessi
 | Bord du haut | Glisser | Lumière du clavier |
 | Bord du bas | Glisser | Rien |
 
-**Actions pour les coins** : Mission Control, fenêtres de l'app, bureau, Apps, Spotlight, capture, lecture ou pause, morceau suivant, couper le son, couper le micro, mode sombre, nouvelle note, concentration, éteindre l'écran, verrouiller, et tous les raccourcis de l'app Raccourcis.
+Les trois touches et les doubles touches contre un bord sont vides au départ. Si un coin a les deux gestes, l'action de deux touches attend un tiers de seconde, le temps de savoir si une troisième arrive.
+
+| Famille | Actions |
+|---|---|
+| Fenêtres | Mission Control, fenêtres de l'app, bureau, Apps, Spotlight, app précédente, moitiés gauche, droite, haute et basse, agrandir, centrer, plein écran, bureau à gauche ou à droite, réduire, masquer l'app ou les autres, fermer, quitter |
+| Son et musique | Lecture ou pause, suivant, précédent, reculer ou avancer de 10 s, ouvrir le lecteur, couper le son, couper le micro, changer de sortie |
+| Mac | Mode sombre, Night Shift, True Tone, garder allumé, économiseur, éteindre l'écran, verrouiller, suspendre, Wi-Fi, Bluetooth, notifications, centre de contrôle, réglages |
+| Captures et fichiers | Capture, tout l'écran, une zone, copier une zone, copier un texte vu à l'écran, copier une couleur, AirDrop, Téléchargements, corbeille |
+| Édition et onglets | Copier, coller, coller sans style, annuler, rétablir, tout sélectionner, rechercher, emojis, actualiser, nouvel onglet, rouvrir l'onglet, onglet suivant ou précédent |
+| Encoche | Note, minuteur, chronomètre, concentration, ouvrir l'encoche, fichiers, batteries, mémoire, sessions Claude, masquer |
+| Apps et Raccourcis | N'importe quelle app installée, n'importe quel raccourci de l'app Raccourcis |
+
+- Ranger une fenêtre deux fois au même endroit la remet comme elle était.
+- Ranger une fenêtre ou taper une touche demande l'autorisation Accessibilité ; le Bluetooth demande la sienne au premier usage.
+- « Garder allumé » dure jusqu'au geste suivant, ou jusqu'à ce que l'app soit quittée.
+
+En glissant sur un bord : volume, luminosité, clavier, avancer dans le morceau, niveau du micro.
 
 Il s'agit de *toucher*, sans enfoncer. Un geste est ignoré avec deux doigts, avec la paume, juste après une touche du clavier, quand on clique vraiment, et pendant un jeu en plein écran.
 
@@ -114,6 +133,10 @@ Il s'agit de *toucher*, sans enfoncer. Un geste est ignoré avec deux doigts, av
 - Celles qui ont des boutons restent aussi dans leur coin, pour pouvoir y répondre.
 
 Demande l'autorisation Accessibilité.
+
+## Micro coupé
+
+Une lueur rouge, fine et douce, reste en bas de chaque écran tant que le micro est coupé, quelle que soit l'app qui l'a coupé dans macOS. Le bouton muet d'une app d'appel ne coupe que cette app : macOS ne le voit pas, la lueur non plus. Elle se cache pendant un jeu en plein écran, et pendant une vidéo en plein écran si aucune app n'écoute le micro.
 
 ## Volume et luminosité
 
@@ -150,7 +173,7 @@ Au repos, quand rien d'autre ne s'affiche, l'encoche montre une étoile et le no
 
 ## Réglages
 
-Clic droit sur l'encoche ouverte : autorisations, notifications, bannière de macOS en plus, nom du Wi-Fi, sessions Claude au repos, son et luminosité, raccourcis du trackpad, alertes, fond d'écran autour de l'encoche en plein écran, ouverture au démarrage, quitter.
+Clic droit sur l'encoche ouverte : autorisations, notifications, bannière de macOS en plus, nom du Wi-Fi, sessions Claude au repos, son et luminosité, raccourcis du trackpad, lueur du micro coupé, alertes, fond d'écran autour de l'encoche en plein écran, ouverture au démarrage, quitter.
 
 ## Questions fréquentes
 
