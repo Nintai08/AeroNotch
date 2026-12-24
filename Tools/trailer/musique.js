@@ -1,8 +1,8 @@
 // La bande-son du trailer, entièrement synthétisée : aucune musique ni aucun son enregistré, donc aucun droit à demander.
 //   node musique.js <reperes.json> <sortie.wav>
-// 120 battements par minute, la bémol majeur. Les bruitages tombent sur les instants écrits par film.js.
-const fs = require('fs'), SR = 48000, LENGTH = 98.5, N = Math.floor(SR * LENGTH), TAU = Math.PI * 2;
-const cues = JSON.parse(fs.readFileSync(process.argv[2])), beat = .5;
+// 136 battements par minute, la bémol majeur. Les bruitages tombent sur les instants écrits par film.js.
+const fs = require('fs'), SR = 48000, LENGTH = 152 * 60 / 136 + .4, N = Math.floor(SR * LENGTH), TAU = Math.PI * 2;
+const cues = JSON.parse(fs.readFileSync(process.argv[2])), beat = 60 / 136;
 const bus = () => [new Float32Array(N), new Float32Array(N)];
 const B = { drums: bus(), bass: bus(), pad: bus(), pluck: bus(), keys: bus(), fx: bus(), sfx: bus(), room: bus(), hall: bus(), echo: bus() };
 const midi = n => 440 * Math.pow(2, (n - 69) / 12), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k;
@@ -39,51 +39,54 @@ function impact(t, g = 1, low = 32) { let p = 0; const f = new Filter(), h = new
 function reverse(t, len, notes, g = 1) { notes.forEach((n, i) => { const w = TAU * midi(n); put('fx', t - len, len, .07 * g, (i - 1.5) * .3, x => { const k = x / len; return (Math.sin(w * x) + .4 * Math.sin(2 * w * x) + .2 * Math.sin(3.01 * w * x)) * Math.pow(k, 3) * Math.min(1, (len - x) / .012); }, { hall: .6 }); }); }
 
 // ───────────── La partition ─────────────
-// Quatre accords, un par mesure : fa mineur, ré bémol, la bémol, mi bémol. Toujours les mêmes, jamais joués pareil.
-const CHORDS = [{ root: 41, notes: [56, 60, 63, 67] }, { root: 49, notes: [56, 60, 61, 65] }, { root: 44, notes: [55, 60, 63, 68] }, { root: 39, notes: [55, 58, 63, 65] }], chord = bar => CHORDS[((bar % 4) + 4) % 4], bars = (a, b, f) => { for (let i = a; i < b; i++) f(i, i * 2, chord(i)); };
-const RIFF = [0, null, 0, null, null, 0, null, 12, null, 0, null, 0, null, 7, null, null];   // la basse, en doubles croches
-const riff = (t, c, g = 1, bite = 1, skip = () => false) => RIFF.forEach((n, i) => { if (n !== null && !skip(i)) bass(t + i * .125, c.root - 12 + n, i % 2 ? .10 : .17, g, bite); });
-const groove = (t, { k = [0, .75, 1.25], c = [.5, 1.5], h = 1, s = 1, g = 1 } = {}) => { k.forEach((x, i) => kick(t + x, g * (i ? .9 : 1))); c.forEach(x => clap(t + x, g)); for (let i = 0; i < 16; i++) { if (h) hat(t + i * .125, h * [.75, .25, .55, .32][i % 4] * (1 + .1 * rnd()), i % 8 === 6 && h > .7, i % 2 ? .4 : .2); if (s) shaker(t + i * .125, s * [.4, .7, 1, .6][i % 4]); } };
-const ARP = [0, 2, 1, 3, 2, 0, 3, 1], arp = (t, c, g = 1, bright = 1, up = 12, every = 1) => { for (let i = 0; i < 16; i += every) { const n = c.notes[ARP[i % 8]] + up; pluck(t + i * .125, n, g * [1, .55, .8, .6][i % 4], (i % 4 - 1.5) * .42, bright * (.7 + .3 * Math.sin(i))); } };
-const STABS = [0, .375, .75, 1.25, 1.625], hits = (t, c, g = 1) => STABS.forEach((x, i) => stab(t + x, [...c.notes, c.notes[0] + 12], g * [1, .7, .85, .8, .6][i], i ? .11 : .2));
+// Tout s'écrit en temps : B(n) donne la seconde du énième. Quatre accords, un par mesure : fa mineur, ré bémol, la bémol, mi bémol.
+const B4 = 4, at = n => n * beat, CHORDS = [{ root: 41, notes: [56, 60, 63, 67] }, { root: 49, notes: [56, 60, 61, 65] }, { root: 44, notes: [55, 60, 63, 68] }, { root: 39, notes: [55, 58, 63, 65] }];
+/// Joue une section mesure par mesure, en repartant du premier accord.
+const bars = (from, to, f, first = 0) => { for (let b = from, i = 0; b < to; b += B4, i++) f(b, CHORDS[(first + i) % 4], i); };
+const RIFFS = [[0, null, 0, null, null, 0, null, 12, null, 0, null, 0, null, 7, null, null], [0, null, null, 0, null, null, 0, null, 12, null, 0, null, 7, null, 10, 12], [0, 0, null, 12, null, 0, 0, null, 0, null, 12, null, 0, 0, 7, 12]];   // la basse, en doubles croches
+const riff = (b, c, which = 0, g = 1, bite = 1, until = 16) => RIFFS[which].forEach((n, i) => { if (n !== null && i < until) bass(at(b + i / 4), c.root - 12 + n, at(i % 2 ? .19 : .30), g, bite); });
+const HATS = [.8, .28, .6, .36], groove = (b, { k = [0, 1.5, 2.5], c = [1, 3], h = 1, s = 1, g = 1, ghost = 0 } = {}) => { k.forEach((x, i) => kick(at(b + x), g * (i ? .92 : 1))); c.forEach(x => clap(at(b + x), g)); if (ghost) [1.75, 3.25, 3.75].forEach(x => snap(at(b + x), .35 * ghost, -.25)); for (let i = 0; i < 16; i++) { if (h) hat(at(b + i / 4), h * HATS[i % 4] * (1 + .12 * rnd()), h > .7 && i % 4 === 2, i % 2 ? .42 : .2); if (s) shaker(at(b + i / 4), s * [.4, .75, 1, .6][i % 4]); } };
+const FLOOR = [0, 1, 2, 3], ARP = [0, 2, 1, 3, 2, 0, 3, 1], arp = (b, c, g = 1, bright = 1, up = 12, every = 1, until = 16) => { for (let i = 0; i < until; i += every) pluck(at(b + i / 4), c.notes[ARP[i % 8]] + up, g * [1, .55, .8, .6][i % 4], (i % 4 - 1.5) * .42, bright * (.7 + .3 * Math.sin(i))); };
+const STABS = [0, .75, 1.5, 2.5, 3.25], hits = (b, c, g = 1, when = STABS) => when.forEach((x, i) => stab(at(b + x), [...c.notes, c.notes[0] + 12], g * [1, .7, .85, .8, .62][i % 5], at(i ? .22 : .36)));
+const chords = (b, c, g, open, rise = .08, len = 4) => pad(at(b), c.notes, at(len) - .05, g, open, rise);
+/// Le roulement qui annonce : de plus en plus serré, de plus en plus fort.
+const roll = (from, to, g = 1) => { for (let b = from; b < to - .01;) { const k = (b - from) / (to - from); clap(at(b), g * (.25 + .6 * k)); b += k < .5 ? .5 : k < .75 ? .25 : .125; } };
+const fill = (b, g = 1, low = 45) => [0, .25, .5, .625, .75, .875].forEach((x, i) => tom(at(b + x), low + i * 2, g * (.6 + i * .07), -.5 + i * .2));
+/// La petite mélodie du refrain.
+const HOOK = [[0, 80], [.75, 79], [1.5, 75], [2.25, 72], [2.75, 75], [3.5, 77]], hook = (b, g = .55, notes = HOOK) => notes.forEach(([x, n]) => bell(at(b + x), n, g, -.2 + x * .1, 'pluck', 1.2, 2, 1.5));
 
-// 0 → 8 : le noir. Un piano, une note grave, presque rien.
-{ let p = 0; put('pad', .2, 7.7, .16, 0, x => { p += midi(29) / SR; return (Math.sin(TAU * p) + .35 * Math.sin(TAU * p * 2)) * Math.min(1, x / 2.5) * Math.min(1, (7.7 - x) / .35); }); }
-[[1.0, 72, .9], [1.02, 60, .5], [1.75, 75, .5], [3.4, 70, .85], [3.42, 58, .5], [4.15, 67, .5], [5.9, 68, .9], [5.92, 56, .55], [6.4, 72, .6], [6.9, 75, .65]].forEach(([t, n, g], i) => piano(t, n, g, (i % 3 - 1) * .3));
-pad(4, [53, 60, 63], 3.6, .5, 520, 2.4); riser(5.4, 2.42, .95); reverse(7.96, 1.5, [56, 60, 63, 67], 1);
-// 8 → 12 : le titre.
-impact(8, 1.0); pad(8, CHORDS[0].notes, 1.9, 1.2, 3200, .02); pad(10, CHORDS[1].notes, 1.9, 1.1, 2600, .05); stab(8, [53, 56, 60, 63, 67, 72], 1.5, .7);
-kick(8); kick(9.5, .8); kick(10); clap(9, .9); clap(11, .9); bass(8, 29, 1.3, 1, .7); bass(9.5, 29, .3, .9); bass(10, 37, 1.2, 1, .7); [11.25, 11.5, 11.625, 11.75, 11.875].forEach((t, i) => tom(t, 48 + i * 3, .6 + i * .08, -.5 + i * .25)); for (let i = 0; i < 32; i++) hat(8 + i * .125, .35 + .25 * (i % 4 === 2)); arp(10, CHORDS[1], .7, .8);
-// 12 → 20 : la musique. Le morceau démarre pour de bon.
-bars(6, 10, (i, t, c) => { groove(t); riff(t, c); pad(t, c.notes, 1.9, .75, 1500, .1); hits(t, c, .75); if (i > 6) arp(t, c, .55, .7); });
-// 20 → 28,5 : les messages. Plus léger, puis la basse revient.
-bars(10, 12, (i, t, c) => { groove(t, { k: [0, 1.25], c: [1.5], h: .7, s: .9 }); riff(t, c, .85, .6); pad(t, c.notes, 1.9, .9, 1100, .3); arp(t, c, .75, .5, 12, 2); });
-bars(12, 13, (i, t, c) => { pad(t, c.notes, 1.9, 1.2, 800, .5); bass(t, c.root - 12, 1.7, .7, .2); [0, .5, 1, 1.5].forEach(x => snap(t + x + .25, .6)); [0, .75, 1.25].forEach((x, j) => piano(t + x, c.notes[j + 1] + 12, .55, .2)); });
-bars(13, 14, (i, t, c) => { groove(t); riff(t, c); hits(t, c, .7); pad(t, c.notes, 1.9, .7, 1600, .1); });
-kick(28); bass(28, 32, .4); clap(28.5, .8); stab(28, CHORDS[2].notes, .9);
-// 28,5 → 31 : le clavier s'allume. Tout s'arrête sauf un arpège qui s'ouvre.
-pad(28.5, CHORDS[2].notes, 1.4, 1, 900, .4); pad(30, CHORDS[3].notes, 1.6, 1.1, 1700, .4); for (let i = 0; i < 20; i++) { const c = i < 12 ? CHORDS[2] : CHORDS[3]; pluck(28.625 + i * .125, c.notes[ARP[i % 8]] + 12 + (i > 11 ? 12 : 0), .5 + i * .03, (i % 4 - 1.5) * .5, .25 + i * .05); } riser(29.6, 1.9, .45); [31, 31.25, 31.375].forEach((t, i) => tom(t, 53 - i * 3, .7, .3 - i * .3));
-// 31,5 → 34 : le doigt au bord. 34 : silence, deux touches… et l'écran répond.
-bars(16, 17, (i, t, c) => { groove(t); riff(t, c); hits(t, c, .8); pad(t, c.notes, 1.9, .8, 1900, .1); arp(t, c, .5, .8); });
-impact(34.75, .85, 36); pad(34.75, [56, 60, 63, 68, 72], 1.9, 1.35, 3400, .02); stab(34.75, [44, 56, 60, 63, 68], 1.4, .6); bass(34.75, 32, 1.3, .9, .6); kick(36); clap(36.5, .8); [36.625, 36.75, 36.875].forEach((t, i) => snap(t, .8, -.3 + i * .3)); reverse(37, .9, [55, 58, 63, 67], .8);
-// 37 → 48 : chaque coin, puis les fichiers.
-kick(37); kick(37.75, .9); clap(37.5); bass(37, 27, .6); hits(37, CHORDS[3], .6); for (let i = 0; i < 8; i++) hat(37 + i * .125, .6);
-bars(19, 20, (i, t, c) => { groove(t); riff(t, CHORDS[3]); pad(t, CHORDS[3].notes, 1.9, .8, 1600, .1); arp(t, CHORDS[3], .6, .8); });
-bars(20, 24, (i, t, c) => { groove(t, { k: i % 2 ? [0, .75, 1.25, 1.875] : [0, .75, 1.25] }); riff(t, c, 1, 1.1); pad(t, c.notes, 1.9, .7, 1500, .1); if (i % 2) hits(t, c, .7); else arp(t, c, .8, .9); [[0, 75], [.75, 72], [1.25, 70 + (i % 2) * 2]].forEach(([x, n]) => bell(t + x, n, .5, .2, 'pluck', 1.2, 2, 1.2)); });
-// 48 → 58 : les outils. Du bois, des tics, beaucoup d'air.
-bars(24, 29, (i, t, c) => { const k = CHORDS[(i - 24) % 4]; groove(t, { k: [0, .75, 1.5], c: [.5, 1.5], h: .55, s: 1.1, g: i === 24 ? .75 : .9 }); riff(t, k, .85, .55); pad(t, k.notes, 1.9, .7, 1000, .2); if (i > 24) for (let j = 0; j < 16; j++) if (![3, 6, 9, 14].includes(j)) bell(t + j * .125, k.notes[ARP[j % 8]] + 12, .34 * [1, .5, .75, .55][j % 4], (j % 4 - 1.5) * .45, 'pluck', .5, 4, .9); }); [57.25, 57.5, 57.625, 57.75, 57.875].forEach((t, i) => tom(t, 46 + i * 2, .6 + i * .07, .5 - i * .25));
-// 58 → 68 : les branchements et les alertes. À fond.
-bars(29, 34, (i, t, c) => { const k = CHORDS[(i - 29) % 4]; groove(t, { k: [0, .5, 1, 1.5], c: [.5, 1.5], h: 1, s: 1 }); riff(t, k, 1.05, 1.4); pad(t, k.notes, 1.9, .8, 2300, .05); hits(t, k, .85); if (i > 30) arp(t, k, .6, 1.1); }); impact(58, .5); impact(64.5, .5);
-// 68 → 74 : Claude. Moitié moins vite, plus profond.
-bars(34, 37, (i, t, c) => { const k = CHORDS[(i - 34) % 4]; kick(t); kick(t + 1.375, .8); clap(t + 1, .95); for (let j = 0; j < 16; j++) { hat(t + j * .125, [.6, .2, .4, .2][j % 4]); shaker(t + j * .125, .6); } bass(t, k.root - 12, .9, 1, .5); bass(t + 1.375, k.root - 12, .4, .9, .7); pad(t, [...k.notes, k.notes[1] + 12], 1.9, 1, 1300, .2); arp(t, k, .6, .55, 12, 2); }); reverse(74, .8, [53, 56, 60, 63], .7);
-// 74 → 80 : trois phrases sur fond noir. Un coup sourd pour chacune, puis la montée.
-[[74.5, 0], [76.25, 1], [78, 3]].forEach(([t, k]) => { impact(t, .62, 34); const c = CHORDS[k]; piano(t, c.notes[3] + 12, .95, .15); piano(t, c.root, .75, -.2); piano(t + .02, c.notes[1], .5); pad(t, c.notes, 1.5, .8, 700, .3); }); riser(78.3, 1.7, 1.05); [79, 79.25, 79.5, 79.625, 79.75, 79.8125, 79.875, 79.9375].forEach((t, i) => clap(t, .35 + i * .07)); reverse(80, 1, [56, 60, 63, 67], .9);
-// 80 → 87,4 : tout l'ensemble.
-impact(80, .95); bars(40, 43, (i, t, c) => { groove(t, { k: [0, .5, 1, 1.5], h: 1.1, s: 1.2 }); riff(t, c, 1.05, 1.5); pad(t, [...c.notes, c.notes[2] + 12], 1.9, 1, 2900, .03); hits(t, c, 1); arp(t, c, .7, 1.2, 12); [[0, 80], [.5, 79], [.75, 75], [1.25, 72], [1.5, 75]].forEach(([x, n]) => bell(t + x, n, .55, -.2, 'pluck', 1.3, 2, 1.5)); });
-{ const c = CHORDS[3], t = 86; kick(t); kick(t + .5); kick(t + 1); clap(t + .5); riff(t, c, 1, 1.3, i => i > 10); hits(t, c, .9); pad(t, c.notes, 1.3, 1, 2600, .03); [.75, 1, 1.125, 1.25].forEach((x, i) => tom(t + x, 55 - i * 4, .8, .4 - i * .25)); }
-// 87,4 → 92 : le calme. 92 : la signature.
-pad(87.5, [53, 56, 60, 67], 2.2, .8, 700, .3); piano(88, 72, .9); piano(88.02, 56, .5, -.2); piano(88.75, 75, .55, .2); piano(89.75, 70, .85); piano(89.77, 55, .5, -.2); pad(89.75, [51, 55, 58, 63], 1.7, .5, 480, .4); reverse(92, 1.6, [56, 60, 63, 68], 1);
-impact(92, .9, 34); pad(92, [44, 56, 60, 63, 68, 72], 3.8, 1.25, 1900, .03); stab(92, [56, 60, 63, 68], .9, .8); bass(92, 32, 1.6, .8, .4, 3); [[92, 80], [92.5, 75], [92.75, 72], [93.25, 75], [94, 84]].forEach(([t, n], i) => { piano(t, n, .8 - i * .06, (i % 3 - 1) * .3, 4); }); piano(92, 56, .7, -.2, 4);
+// 0 → 12 : le noir. Un piano, une note grave, une horloge qui presse le pas.
+{ let p = 0; const len = at(11.9); put('pad', .1, len, .17, 0, x => { p += midi(29) / SR; return (Math.sin(TAU * p) + .35 * Math.sin(TAU * p * 2)) * Math.min(1, x / 1.2) * Math.min(1, (len - x) / .2); }); }
+[[1, 72, .9], [1.02, 60, .5], [2.5, 75, .5], [5, 70, .85], [5.02, 58, .5], [6.5, 67, .5], [9, 68, .9], [9.02, 56, .55], [10, 72, .6], [10.5, 75, .65], [11, 77, .7]].forEach(([b, n, g], i) => piano(at(b), n, g, (i % 3 - 1) * .3, 2.6));
+for (let b = 2; b < 11; b += b < 8 ? 1 : .5) hat(at(b), .30 + b * .03, false, b % 2 ? .5 : -.5); [4, 8].forEach(b => tom(at(b), 36, .55)); chords(6, CHORDS[0], .5, 560, 1.4, 6); riser(at(7), at(5) + .02, .95); roll(9.5, 12, .55); reverse(at(12), 1.3, [56, 60, 63, 67], 1);
+// 12 → 20 : le nom s'écrit.
+impact(at(12), 1); chords(12, CHORDS[0], 1.2, 3200, .02); chords(16, CHORDS[1], 1.1, 2800, .05); stab(at(12), [53, 56, 60, 63, 67, 72], 1.5, .6); stab(at(16), [...CHORDS[1].notes, 72], 1.1, .4);
+[12, 14.5, 16, 17.5, 18.5].forEach((b, i) => kick(at(b), i ? .85 : 1)); [14, 18].forEach(b => clap(at(b), 1)); bass(at(12), 29, at(2.3), 1, .7); bass(at(14.5), 29, at(.8), .9); bass(at(16), 37, at(1.3), 1, .8); bass(at(17.5), 37, at(.8), .9); fill(19); for (let i = 0; i < 28; i++) hat(at(12 + i / 4), .4 + .3 * (i % 4 === 2)); arp(14, CHORDS[0], .5, .7, 12, 1, 8); arp(16, CHORDS[1], .75, 1, 12, 1, 12);
+// 20 → 32 : la musique. Le morceau démarre pour de bon.
+bars(20, 32, (b, c, i) => { groove(b, { k: i < 2 ? [0, 1.5, 2.5] : [0, .75, 1.5, 2.5], ghost: 1 }); riff(b, c, i % 2); chords(b, c, .75, 1700); hits(b, c, .8); if (i) arp(b, c, .5, .8); }); hook(28, .5); fill(31, .8);
+// 32 → 40 : les messages. Trois pages, trois accents.
+bars(32, 40, (b, c, i) => { groove(b, { k: i ? [0, 1, 2.5] : [0, 1.5, 3], h: .8 }); riff(b, c, 0, .9, .8); chords(b, c, .8, 1300, .15); arp(b, c, .75, .6, 12, 1); }, 1); [32, 35, 37].forEach((b, i) => stab(at(b), [...CHORDS[[1, 1, 2][i]].notes, 72], 1.1, .3));
+// 40 → 48 : le volume, la lumière, puis le clavier s'allume et tout s'ouvre.
+bars(40, 44, (b, c) => { groove(b, { k: FLOOR }); riff(b, c, 2, 1, 1.1); hits(b, c, .8); chords(b, c, .7, 1900); }, 3);
+chords(44, CHORDS[0], 1.1, 1300, .3); for (let i = 0; i < 16; i++) pluck(at(44 + i / 4), CHORDS[i < 8 ? 0 : 1].notes[ARP[i % 8]] + 12 + (i > 11 ? 12 : 0), .55 + i * .035, (i % 4 - 1.5) * .5, .3 + i * .06); kick(at(44)); bass(at(44), 29, at(1.5), .8, .5); riser(at(45), at(3), .5); roll(46, 48, .55);
+// 48 → 54 : le doigt au bord. 54 : silence, deux touches… et l'écran répond.
+bars(48, 52, (b, c) => { groove(b, { k: FLOOR, ghost: 1 }); riff(b, c, 1, 1, 1.2); hits(b, c, .8); chords(b, c, .8, 2000); arp(b, c, .6, 1); }, 2); { const c = CHORDS[3]; [52, 53, 53.5].forEach(b => kick(at(b))); clap(at(53)); riff(52, c, 2, 1, 1.4, 8); hits(52, c, .9, [0, .75, 1.5]); chords(52, c, .8, 2600, .05, 2); }
+impact(at(56), .9, 36); pad(at(56), [56, 60, 63, 68, 72], at(3.8), 1.35, 3600, .02); stab(at(56), [44, 56, 60, 63, 68], 1.5, .5); [56, 58.5].forEach(b => kick(at(b))); [58].forEach(b => clap(at(b), 1)); bass(at(56), 32, at(2.3), .95, .7); bass(at(58.5), 32, at(1), .9, 1); arp(57, CHORDS[2], .55, .9, 12, 1, 12); fill(59);
+// 60 → 76 : chaque coin, puis les fichiers.
+bars(60, 76, (b, c, i) => { groove(b, { k: i % 2 ? [0, .75, 1.5, 2.5, 3.5] : [0, 1.5, 2.5], ghost: 1 }); riff(b, c, i % 2, 1, 1.15); chords(b, c, .75, 1700); if (i % 2) { hits(b, c, .75); } else arp(b, c, .75, .95); if (i) hook(b, .42, i % 2 ? HOOK.slice(0, 4) : HOOK); }, 3); fill(75, .8);
+// 76 → 88 : les outils. Du bois, des tics, un outil tous les deux temps.
+bars(76, 88, (b, c, i) => { groove(b, { k: [0, 1.5, 2, 3.5], h: .65, s: 1.1, g: .92, ghost: 1 }); riff(b, c, 1, .9, .7); chords(b, c, .7, 1100, .15); for (let j = 0; j < 16; j++) if (![3, 6, 9, 14].includes(j)) bell(at(b + j / 4), c.notes[ARP[j % 8]] + 12, .38 * [1, .5, .75, .55][j % 4], (j % 4 - 1.5) * .45, 'pluck', .5, 4, .9); if (i) [0, 2].forEach(x => stab(at(b + x), c.notes, .8, .16)); }); roll(86.5, 88, .7);
+// 88 → 104 : les branchements et les alertes. À fond.
+impact(at(88), .55); impact(at(98), .5); bars(88, 104, (b, c, i) => { groove(b, { k: FLOOR, h: 1.05, s: 1.1, ghost: 1 }); riff(b, c, 2, 1.05, 1.4); chords(b, c, .85, 2500, .04); hits(b, c, .9); arp(b, c, i > 1 ? .7 : .45, 1.1); if (i > 1) hook(b, .5); }); fill(103);
+// 104 → 112 : Claude. Moitié moins vite, plus profond.
+bars(104, 112, (b, c) => { kick(at(b)); kick(at(b + 2.75), .85); clap(at(b + 2), 1); for (let j = 0; j < 16; j++) { hat(at(b + j / 4), [.65, .25, .45, .25][j % 4]); shaker(at(b + j / 4), .65); } bass(at(b), c.root - 12, at(2), 1, .5); bass(at(b + 2.75), c.root - 12, at(.9), .95, .8); pad(at(b), [...c.notes, c.notes[1] + 12], at(3.9), 1, 1500, .15); arp(b, c, .65, .6, 12, 1); }); reverse(at(113), .6, [53, 56, 60, 63], .8);
+// 112 → 120 : trois phrases sur fond noir. Un coup sourd pour chacune, puis la montée.
+[[113, 0], [115, 1], [117, 3]].forEach(([b, k]) => { const c = CHORDS[k]; impact(at(b), .7, 34); piano(at(b), c.notes[3] + 12, .95, .15, 2.4); piano(at(b), c.root, .75, -.2, 2.4); piano(at(b) + .02, c.notes[1], .5, 0, 2.4); chords(b, c, .8, 800, .2, k === 3 ? 3 : 2); }); for (let b = 113; b < 119; b += .5) hat(at(b), .35, false, b % 1 ? .5 : -.5); riser(at(116.5), at(3.5), 1.05); roll(117.5, 120, .8); reverse(at(120), .9, [56, 60, 63, 67], .9);
+// 120 → 132 : tout l'ensemble.
+impact(at(120), 1); bars(120, 132, (b, c, i) => { groove(b, { k: i === 2 ? [0, 1, 2, 2.5] : FLOOR, c: i === 2 ? [1] : [1, 3], h: 1.15, s: 1.2, ghost: 1 }); riff(b, c, 2, 1.05, 1.5, i === 2 ? 11 : 16); pad(at(b), [...c.notes, c.notes[2] + 12], at(3.9), 1, 3000, .03); hits(b, c, 1, i === 2 ? STABS.slice(0, 4) : STABS); arp(b, c, .75, 1.2); hook(b, .6); }); [0, .25, .5, .75].forEach((x, i) => tom(at(131 + x), 55 - i * 4, .85, .4 - i * .25));
+// 132 → 140 : le calme. 140 : la signature.
+pad(at(132), [53, 56, 60, 67], at(4), .8, 700, .2); [[133, 72, .9], [133.05, 56, .5], [134.5, 75, .55], [136, 70, .85], [136.05, 55, .5], [138, 67, .45]].forEach(([b, n, g], i) => piano(at(b), n, g, (i % 3 - 1) * .25, 2.8)); pad(at(136), [51, 55, 58, 63], at(3), .5, 480, .3); reverse(at(140), 1.4, [56, 60, 63, 68], 1); riser(at(137.5), at(2.5), .4);
+impact(at(140), .95, 34); pad(at(140), [44, 56, 60, 63, 68, 72], at(10.5), 1.25, 2100, .03); stab(at(140), [56, 60, 63, 68], 1, .7); bass(at(140), 32, at(3), .85, .4, 2.4); [[140, 80], [141, 75], [141.5, 72], [142.5, 75], [144, 84], [146, 80], [147.5, 87]].forEach(([b, n], i) => piano(at(b), n, .8 - i * .06, (i % 3 - 1) * .3, 3.4)); piano(at(140), 56, .7, -.2, 3.6); arp(142, CHORDS[2], .3, .5, 12, 2);
 
 // ───────────── Les bruitages ─────────────
 const SCALE = [68, 70, 72, 75, 77, 80, 82, 84, 87, 89, 92, 94, 96, 99, 101], tone = i => SCALE[clamp(i, 0, SCALE.length - 1)];
@@ -95,6 +98,7 @@ const SFX = {
   halo: t => { whoosh(t - .02, .9, .7, 1200, 9000, .12); [80, 84, 87, 92].forEach((n, i) => bell(t + i * .045, n, .5, -.4 + i * .27, 'fx', 2.4, 2, 1.2)); }, drop: t => { SFX.tap(t); bell(t + .05, 72, .5); }, done: t => [75, 80, 87].forEach((n, i) => bell(t + i * .075, n, .6, -.2 + i * .2, 'fx', 1.8, 2, 1.1)), waves: t => [0, .16, .32, .48].forEach((d, i) => whoosh(t + d, .5, .36 - i * .07, 900, 4200, .2, -.8, .8)),
   pluck: (t, p) => { bell(t, tone(p), .8, -.6 + p * .24, 'fx', 1, 3, 1.4); }, ratchet: t => click(t, .42, 3600), fill: (t, p) => { let q = 0; put('fx', t, 1, .16, 0, x => { q += midi(63 + (p || 0) + 12 * Math.min(1, x / .85)) / SR; return (Math.sin(TAU * q) + .3 * Math.sin(TAU * q * 2)) * Math.min(1, x / .08) * Math.pow(1 - x, 1.4); }, { hall: .5, echo: .3 }); },
   power: t => { whoosh(t - .1, 1.1, .55, 200, 5200, .8); [68, 75, 80].forEach((n, i) => bell(t + .75 + i * .06, n, .6, 0, 'fx', 1.8, 2, 1.2)); }, rise: t => { let q = 0; put('fx', t + .3, 1.2, .13, 0, x => { q += midi(68 + 19 * Math.min(1, x / 1.05)) / SR; return (Math.sin(TAU * q) + .25 * Math.sin(TAU * q * 3)) * (.65 + .35 * Math.sin(TAU * 15 * x)) * Math.min(1, x / .05) * tailOff(x, 1.2, .15); }, { hall: .4, echo: .3 }); SFX.pop(t, 3); bell(t + 1.4, 87, .7); },
+  whip: (t, p) => { whoosh(t - .20, .52, 1.05, 350, 6200, .42, -.9 * p, .9 * p); }, write: t => { whoosh(t, 1.1, .32, 900, 7600, .6, -.8, .8); [68, 72, 75, 80, 84, 87, 92, 96].forEach((n, i) => bell(t + .05 + i * .085, n, .34 + i * .03, -.7 + i * .2, 'fx', 1.6, 2, 1.3)); },
   alert: (t, p) => { [0, .14].forEach(d => { bell(t + d, 72 + (p || 0), .95, 0, 'fx', .9, 1.41, 2.4); }); whoosh(t - .1, .4, .45, 300, 2000, .4); }, tile: (t, p) => { bell(t, tone(p), .55, -.6 + (p % 6) * .24, 'fx', 1.1, 2, 1.4); click(t, .4, 1700); } };
 effects = 'sfx'; for (const c of cues) SFX[c.name](c.t, c.p);
 
@@ -105,7 +109,7 @@ for (const [t, g] of kicks) { const s = Math.round(t * SR), n = Math.floor(.30 *
 const scale = (b, f) => { for (const c of b) for (let i = 0; i < N; i++) c[i] *= f(i); };
 scale(B.pad, i => duck[i]); scale(B.bass, i => .25 + .75 * duck[i]); scale(B.pluck, i => .45 + .55 * duck[i]);
 // Silence net pendant les deux touches : il n'y a plus qu'elles.
-const hush = i => { const t = i / SR; return t < 33.98 || t >= 34.75 ? 1 : t < 34.06 ? 1 - (t - 33.98) / .08 : 0; }; for (const k of ['drums', 'bass', 'pad', 'pluck', 'keys', 'echo']) scale(B[k], hush);
+const hush = i => { const t = i / SR; const a = 54 * beat; return t < a - .02 || t >= 56 * beat ? 1 : t < a + .06 ? 1 - (t - a + .02) / .08 : 0; }; for (const k of ['drums', 'bass', 'pad', 'pluck', 'keys', 'echo']) scale(B[k], hush);
 function echo([l, r]) { const d = Math.round(.375 * SR), a = new Float32Array(N), b = new Float32Array(N), f = new Filter(), g = new Filter(); for (let i = 0; i < N; i++) { a[i] = f.run(l[i] + (i >= d ? b[i - d] * .42 : 0), 3800, .7, 'l'); b[i] = g.run(i >= d ? a[i - d] * .9 : 0, 3400, .7, 'l') + r[i] * .25; } return [a.map((v, i) => i >= d ? a[i - d] : 0), b]; }
 /// Une salle : huit lignes de retard qui se renvoient le son.
 function space([l, r], seconds, damp, pre, size) { const D = [1433, 1601, 1867, 2053, 2251, 2399, 2617, 2797].map(v => Math.round(v * size)), Q = D.map(d => new Float32Array(d)), at = D.map(() => 0), lp = D.map(() => 0), fb = D.map(d => Math.pow(10, -3 * d / SR / seconds)), a = new Float32Array(N), b = new Float32Array(N), P = Math.round(pre * SR), hl = new Filter(), hr = new Filter();
@@ -115,12 +119,12 @@ function space([l, r], seconds, damp, pre, size) { const D = [1433, 1601, 1867, 
     for (let k = 0; k < 8; k++) { Q[k][at[k]] = (o[k] - sum) * fb[k] + (k % 2 ? y : x) * .5; at[k] = (at[k] + 1) % D[k]; } a[i] = (o[0] - o[2] + o[4] - o[6]) * .5; b[i] = (o[1] - o[3] + o[5] - o[7]) * .5; } return [a, b]; }
 const ec = echo(B.echo); for (const c of [0, 1]) for (let i = 0; i < N; i++) B.hall[c][i] += ec[c][i] * .25;
 const hall = space(B.hall, 2.9, .42, .024, 1.25), room = space(B.room, .55, .6, .006, .55);
-const quiet = t => t < 7.98 ? .50 + .25 * clamp((t - 5.4) / 2.4, 0, 1) : t >= 74 && t < 79.98 ? .70 : t >= 87.45 && t < 91.98 ? .62 : 1;
-const LEVEL = { drums: .74, bass: .62, pad: 1.05, pluck: 1.6, keys: .80, fx: .66, sfx: 1.55 }, master = bus();
+const quiet = t => { const b = t / beat; return b < 11.96 ? .50 + .28 * clamp((b - 7) / 5, 0, 1) : b >= 112 && b < 119.96 ? .74 : b >= 132.1 && b < 139.96 ? .62 : 1; };
+const LEVEL = { drums: .74, bass: .62, pad: 1.05, pluck: 1.45, keys: .80, fx: .66, sfx: 1.55 }, master = bus();
 for (const c of [0, 1]) for (let i = 0; i < N; i++) { let v = 0; for (const k in LEVEL) v += B[k][c][i] * LEVEL[k]; v += hall[c][i] * .62 * (.55 + .45 * duck[i]) + room[c][i] * .5 + ec[c][i] * .45; master[c][i] = v * quiet(i / SR); }
 // Compression douce, saturation, puis fondu final.
-{ let env = 0; const at = Math.exp(-1 / (.012 * SR)), re = Math.exp(-1 / (.16 * SR)); const hp = [new Filter(), new Filter()], air = [new Filter(), new Filter()], shelf = (v, c) => v + .8 * air[c].run(v, 2600, .6, 'h'); for (let i = 0; i < N; i++) { const a = shelf(hp[0].run(master[0][i], 32, .7, 'h'), 0), b = shelf(hp[1].run(master[1][i], 32, .7, 'h'), 1), p = Math.max(Math.abs(a), Math.abs(b)); env = p > env ? p + (env - p) * at : p + (env - p) * re; const g = env > .55 ? Math.pow(env / .55, -.38) : 1, t = i / SR, f = t > 95.5 ? Math.pow(clamp((97.9 - t) / 2.4, 0, 1), 1.5) : 1; master[0][i] = Math.tanh(a * g * .92) * f; master[1][i] = Math.tanh(b * g * .92) * f; } }
-if (process.argv.includes('--mesures')) for (const k in LEVEL) { let s = 0; for (let i = 12 * SR; i < 20 * SR; i++) s += (B[k][0][i] * LEVEL[k]) ** 2; console.log(k.padEnd(6), (10 * Math.log10(s / (8 * SR))).toFixed(1), 'dB'); }
+{ let env = 0; const at = Math.exp(-1 / (.012 * SR)), re = Math.exp(-1 / (.16 * SR)); const hp = [new Filter(), new Filter()], air = [new Filter(), new Filter()], shelf = (v, c) => v + .8 * air[c].run(v, 2600, .6, 'h'); for (let i = 0; i < N; i++) { const a = shelf(hp[0].run(master[0][i], 32, .7, 'h'), 0), b = shelf(hp[1].run(master[1][i], 32, .7, 'h'), 1), p = Math.max(Math.abs(a), Math.abs(b)); env = p > env ? p + (env - p) * at : p + (env - p) * re; const g = env > .55 ? Math.pow(env / .55, -.38) : 1, t = i / SR, end = 152 * beat, f = t > end - 1.6 ? Math.pow(clamp((end - .04 - t) / 1.56, 0, 1), 1.3) : 1; master[0][i] = Math.tanh(a * g * .92) * f; master[1][i] = Math.tanh(b * g * .92) * f; } }
+if (process.argv.includes('--mesures')) for (const k in LEVEL) { let s = 0; for (let i = 9 * SR; i < 17 * SR; i++) s += (B[k][0][i] * LEVEL[k]) ** 2; console.log(k.padEnd(6), (10 * Math.log10(s / (8 * SR))).toFixed(1), 'dB'); }
 const pcm = Buffer.alloc(44 + N * 6); pcm.write('RIFF', 0); pcm.writeUInt32LE(36 + N * 6, 4); pcm.write('WAVEfmt ', 8); pcm.writeUInt32LE(16, 16); pcm.writeUInt16LE(1, 20); pcm.writeUInt16LE(2, 22); pcm.writeUInt32LE(SR, 24); pcm.writeUInt32LE(SR * 6, 28); pcm.writeUInt16LE(6, 32); pcm.writeUInt16LE(24, 34); pcm.write('data', 36); pcm.writeUInt32LE(N * 6, 40);
 for (let i = 0; i < N; i++) for (const c of [0, 1]) pcm.writeIntLE(Math.round(clamp(master[c][i], -1, 1) * 8388000), 44 + i * 6 + c * 3, 3);
 fs.writeFileSync(process.argv[3], pcm);

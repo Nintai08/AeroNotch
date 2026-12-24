@@ -1,5 +1,18 @@
-// Le film : 98 secondes, 120 battements par minute. Un temps = 0,5 s, une mesure = 2 s. Tout tombe sur la musique.
-const W = 1920, H = 1080, DURATION = 98;
+// Le film : 152 temps à 136 battements par minute, soit 67 secondes. Tout tombe sur la musique.
+// Les scènes sont écrites sur leur propre horloge ; MONTAGE dit à quel temps de la musique chaque instant est joué.
+// Entre deux repères, la vitesse varie en douceur : la scène accélère ou se pose sans à-coup.
+const W = 1920, H = 1080, BEAT = 60 / 136, DURATION = 152 * BEAT;
+const MONTAGE = [[0, 0], [1, 1], [5, 3.4], [9, 5.9], [12, 8], [20, 12], [22, 13.5], [24, 15], [26, 16.3], [27, 17.1], [30, 18.5], [32, 20], [35, 22], [37, 24], [40, 26], [42, 27.25], [44, 28.6], [45, 29.3], [47, 30.35], [48, 31], [49.5, 31.95], [54, 34], [55, 34.25], [55.5, 34.5], [56, 34.75],
+  [60, 37], [61, 37.8], [62, 38.4], [63, 39], [64, 40], [65, 40.85], [67, 41.75], [68, 42.6], [70, 43.85], [72, 44.95], [74, 46], [76, 48], [80, 50], [82, 52], [84, 54], [86, 56], [88, 58], [91, 59.5], [93, 61], [95, 62.5], [98, 64.5], [101, 66.5], [104, 68], [108, 71.5], [112, 74],
+  [113, 74.5], [115, 76.25], [117, 78], [120, 80], [121, 80.5], [124.25, 83.75], [125, 84.5], [130.5, 86.75], [132, 87.4], [133, 88], [136, 89.75], [140, 92], [152, 98]];
+const slopes = (() => { const d = MONTAGE.slice(1).map((p, i) => (p[1] - MONTAGE[i][1]) / (p[0] - MONTAGE[i][0])), h = MONTAGE.slice(1).map((p, i) => p[0] - MONTAGE[i][0]); return MONTAGE.map((_, i) => { if (!i) return d[0]; if (i === d.length) return d[i - 1]; const a = 2 * h[i] + h[i - 1], b = h[i] + 2 * h[i - 1]; return (a + b) / (a / d[i - 1] + b / d[i]); }); })();
+/// L'instant de la scène montré à la seconde T du film.
+function scene(T) {
+  const b = clamp(T / BEAT, 0, 152), i = Math.max(0, Math.min(MONTAGE.length - 2, MONTAGE.findLastIndex(p => p[0] <= b))), [x0, y0] = MONTAGE[i], [x1, y1] = MONTAGE[i + 1], h = x1 - x0, k = (b - x0) / h, k2 = k * k, k3 = k2 * k;
+  return (2 * k3 - 3 * k2 + 1) * y0 + (k3 - 2 * k2 + k) * h * slopes[i] + (3 * k2 - 2 * k3) * y1 + (k3 - k2) * h * slopes[i + 1];
+}
+/// L'inverse : à quelle seconde du film un instant de la scène est joué.
+function played(t) { let a = 0, b = DURATION; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (scene(m) < t) a = m; else b = m; } return (a + b) / 2; }
 /// Les bruitages, dans l'ordre du film. La bande-son (musique.js) les relit.
 const CUES = [];
 const cue = (t, name, more = {}) => CUES.push({ t: +t.toFixed(3), name, ...more });
@@ -60,7 +73,7 @@ const lightKeys = [[27.30, .34], [27.45, .46], [27.62, .60], [27.80, .74], [27.9
 lightKeys.forEach(([t, v]) => bright.keys.push([t, v, .26, 0])); bright.keys.sort((a, b) => a[0] - b[0]);
 const dusk = new Track(1).to(8, 0, .5, 0).to(11.5, 1, .9, 0).to(28.4, 0, .9, 0).to(34.75, .85, .01, 0).to(37, 1, .01, 0);
 const zoomWall = new Track(1.9).to(8, 1, 1.6, 0).to(11.3, 1.9, 1.4, 0).to(28.4, 1, 1.4, 0).to(34.75, 1.55, .01, 0).to(37, 1.9, .01, 0);
-const keyLight = new Track(0).to(29.3, .1, .4, 0).to(29.6, .3, .3, 0).to(29.85, .55, .3, 0).to(30.1, .8, .3, 0).to(30.35, 1, .3, 0).to(31.2, .35, 1, 0);
+const keyLight = new Track(0).to(29.3, .1, .4, 0).to(29.562, .3, .3, 0).to(29.825, .55, .3, 0).to(30.087, .8, .3, 0).to(30.35, 1, .3, 0).to(31.2, .35, 1, 0);
 
 // ───────────── L'encoche ─────────────
 const boxTrack = new Track(BOX.idle), tintTrack = new Track(GLOW.none), glassTrack = new Track(0), faces = [[-1, 'idle']];
@@ -87,7 +100,7 @@ face(20, 'message', deep([.30, .80, .38]), false); cue(20, 'ding'); page(22, 'me
 page(24, 'focus', GLOW.focus); cue(24, 'open'); [24.9, 25.25, 25.6].forEach(t => cue(t, 'mute'));
 // Volume, luminosité, clavier.
 face(26, 'level', GLOW.volume); page(27.25, 'level', GLOW.brightness); page(28.6, 'level', GLOW.keyboard);
-[26.05, 26.2, 26.35, 26.5, 26.65, 26.8].forEach((t, i) => cue(t, 'tick', { p: i * 2 })); lightKeys.forEach(([t], i) => cue(t, 'tick', { p: 4 + i * 2 })); [29.3, 29.6, 29.85, 30.1, 30.35].forEach((t, i) => cue(t, 'glow', { p: i * 2 }));
+[26.05, 26.2, 26.35, 26.5, 26.65, 26.8].forEach((t, i) => cue(t, 'tick', { p: i * 2 })); lightKeys.forEach(([t], i) => cue(t, 'tick', { p: 4 + i * 2 })); [29.3, 29.562, 29.825, 30.087, 30.35].forEach((t, i) => cue(t, 'glow', { p: i * 2 }));
 face(31.1, 'idle');
 cue(34.25, 'tap'); cue(34.5, 'tap', { p: 2 }); cue(34.75, 'halo');
 face(37, 'shortcuts', GLOW.shortcuts); cue(37, 'open'); [37.8, 38.4, 39.0].forEach((t, i) => cue(t, 'click', { p: i }));
@@ -138,14 +151,14 @@ const bubble = `<svg viewBox="0 0 60 60" width="38" height="38" style="display:b
 const shop = `<svg viewBox="0 0 60 60" width="38" height="38" style="display:block"><defs><linearGradient id="gs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb04d"/><stop offset="1" stop-color="#f0562c"/></linearGradient></defs><rect width="60" height="60" rx="14.500" fill="url(#gs)"/><path d="M16 42V18l14 15 14-15v24" fill="none" stroke="#fff" stroke-width="5.500" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const message = (a, b, art, who, from, text, phone) => layer(a, b, 'message', `<div class="abs row" style="left:20px;right:20px;top:30px;height:80px;gap:13px;text-shadow:0 1px 3px rgba(0,0,0,.3)"><div class="row art" style="position:relative;width:46px;height:46px;justify-content:center;flex:none">${art}${phone ? `<div class="abs row" style="right:-3px;bottom:-2px;width:19px;height:19px;border-radius:50%;background:#292929;justify-content:center;box-shadow:inset 0 0 0 .6px rgba(255,255,255,.25)">${icon('phone', 12)}</div>` : ''}</div><div style="flex:1"><div class="row t" style="justify-content:space-between"><span style="font-size:14px;font-weight:600">${who}</span><span style="font-size:11px;font-weight:500;color:rgba(255,255,255,.6)">${from}</span></div><div class="t" style="font-size:12.500px;font-weight:500;color:rgba(255,255,255,.82);margin-top:2.500px;letter-spacing:-.02em">${text}</div></div></div>`,
   (t, l) => { l.q('.art').style.transform = `scale(${mix(.5, 1, spring(t - .04, .5, .4))})`; }, { enter: 'fade' });
-message(20.03, 22, bubble, 'Camille', 'Messages', 'Tu viens ce soir ? On mange vers 20 h.', true); message(22.03, 24, shop, 'Ta commande est en route', 'Maison Nova', 'Livraison prévue demain matin.');
+message(20.03, 22, bubble, 'Camille', 'Messages', 'Tu viens ce soir ? On mange vers 20 h.', true); message(22.03, 24, shop, 'Votre commande est en route', 'Maison Nova', 'Livraison prévue demain matin.');
 layer(24.03, 25.95, 'focus', `<div class="abs row" style="left:22px;right:22px;top:32px;height:90px;gap:16px">${ring(50, 5, rgb(TONE.focus), icon('moon', 21, rgb(TONE.focus)))}<div><div class="num c" style="font-size:33px;font-weight:500;line-height:1.08"></div><div class="t h" style="font-size:11.500px;font-weight:500;color:rgba(255,255,255,.7)"></div></div><div class="row" style="margin-left:auto;gap:8px">${pill('+5')}${tap('x', 36, 16)}</div></div>`,
-  (t, l, now) => { const left = 25 * 60 - t * 1.0 - 1; l.q('.c').textContent = clock(left); setRing(l.q('.ring'), ease(t, 0, .7) * left / 1500); const n = [24.9, 25.25, 25.6].filter(x => now >= x).length; l.q('.h').textContent = n === 0 ? 'Rien ne te dérange' : n === 1 ? '1 notification en attente' : `${n} notifications en attente`; });
+  (t, l, now) => { const left = 25 * 60 - t * 1.0 - 1; l.q('.c').textContent = clock(left); setRing(l.q('.ring'), ease(t, 0, .7) * left / 1500); const n = [24.9, 25.25, 25.6].filter(x => now >= x).length; l.q('.h').textContent = n === 0 ? 'Rien ne vous dérange' : n === 1 ? '1 notification en attente' : `${n} notifications en attente`; });
 
 // Les barres.
 const volume = new Track(.31); [26.05, 26.2, 26.35, 26.5, 26.65, 26.8].forEach((t, i) => volume.to(t, .3125 + (i + 1) * .0625, .26, .12)); levelLayer(26.03, 27.25, 'volume', volume);
 const light = new Track(.34); lightKeys.forEach(([t, v]) => light.to(t, v, .26, .12)); levelLayer(27.27, 28.6, 'brightness', light);
-const keysLevel = new Track(0).to(29.3, .1, .3, 0).to(29.6, .3, .3, 0).to(29.85, .55, .3, 0).to(30.1, .8, .3, 0).to(30.35, 1, .3, 0); levelLayer(28.62, 31.1, 'keyboard', keysLevel);
+const keysLevel = new Track(0).to(29.3, .1, .3, 0).to(29.562, .3, .3, 0).to(29.825, .55, .3, 0).to(30.087, .8, .3, 0).to(30.35, 1, .3, 0); levelLayer(28.62, 31.1, 'keyboard', keysLevel);
 
 // Les gestes du trackpad.
 const fingerAt = t => {
@@ -174,7 +187,7 @@ layer(34.78, 37, [190, 62], `<div class="abs row t" style="inset:0;padding:0 18p
 const ZONES = [['En haut à gauche', 'mission', TONE.blue, 7, 7, 38, 34, 15], ['En haut à droite', 'capture', TONE.yellow, 151, 7, 38, 34, 16], ['En bas à droite', 'apps', TONE.blue, 151, 80, 38, 34, 15], ['En bas à gauche', 'desktop', TONE.blue, 7, 80, 38, 34, 16], ['', 'sun', TONE.yellow, 5, 42, 20, 37, 12], ['', 'vol', [.92, .94, 1], 171, 42, 20, 37, 11], ['', 'keylight', TONE.ice, 65, 5, 66, 20, 13], ['', '', [1, 1, 1], 65, 96, 66, 20, 0]];
 const CHOICES = [['mission', 'Mission Control', TONE.blue], ['windows', 'Fenêtres de l’app', TONE.blue], ['desktop', 'Voir le bureau', TONE.blue], ['apps', 'Apps', TONE.blue], ['search', 'Spotlight', [.92, .94, 1]], ['capture', 'Capture d’écran', TONE.yellow], ['play', 'Lecture / pause', [1, .5, .66]], ['note', 'Nouvelle note', TONE.yellow], ['moon', 'Concentration', TONE.focus], ['lock', 'Verrouiller', [1, .56, .46]]];
 const zonePick = [[37, 0, 0], [37.8, 1, 5], [38.4, 2, 3], [39.0, 3, 2]], listAt = new Track(0).to(37.8, 82, .4, 0).to(38.4, 52, .4, 0).to(39.0, 26, .4, 0);
-layer(37.03, 39.95, 'shortcuts', `<div class="abs" style="left:17px;top:42px;width:196px;height:121px;border-radius:17px;background:linear-gradient(rgba(255,255,255,.13),rgba(255,255,255,.06));box-shadow:inset 0 0 0 .8px rgba(255,255,255,.2)">${ZONES.map(([, ic, c, x, y, w, h, s], i) => `<div class="abs row z" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${i < 4 ? 11 : 9}px;justify-content:center">${ic === 'vol' ? speaker(s, rgb(c)) : ic ? icon(ic, s * 1.2, rgb(c)) : '<div style="width:9px;height:2px;border-radius:1px;background:rgba(255,255,255,.35)"></div>'}</div>`).join('')}</div><div class="abs t" style="left:17px;width:196px;top:171px;text-align:center;font-size:11px;font-weight:500;color:rgba(255,255,255,.68)">Touche deux fois un coin</div>
+layer(37.03, 39.95, 'shortcuts', `<div class="abs" style="left:17px;top:42px;width:196px;height:121px;border-radius:17px;background:linear-gradient(rgba(255,255,255,.13),rgba(255,255,255,.06));box-shadow:inset 0 0 0 .8px rgba(255,255,255,.2)">${ZONES.map(([, ic, c, x, y, w, h, s], i) => `<div class="abs row z" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${i < 4 ? 11 : 9}px;justify-content:center">${ic === 'vol' ? speaker(s, rgb(c)) : ic ? icon(ic, s * 1.2, rgb(c)) : '<div style="width:9px;height:2px;border-radius:1px;background:rgba(255,255,255,.35)"></div>'}</div>`).join('')}</div><div class="abs t" style="left:17px;width:196px;top:171px;text-align:center;font-size:11px;font-weight:500;color:rgba(255,255,255,.68)">Touchez deux fois un coin</div>
   <div class="abs t ti" style="left:233px;top:42px;font-size:13px;font-weight:600"></div><div class="abs" style="left:225px;top:64px;width:169px;height:144px;overflow:hidden;-webkit-mask:linear-gradient(#000 80%,transparent)"><div class="abs li" style="left:0;top:0;width:169px"><div class="abs sel" style="left:0;width:169px;height:25px;border-radius:8px"></div>${CHOICES.map(([ic, n, c]) => `<div class="row" style="position:relative;height:25px;margin-bottom:1px;padding:0 7px;gap:7px;font-size:12.500px;font-weight:500;letter-spacing:-.02em"><div class="row" style="width:20px;justify-content:center">${icon(ic, 15, rgb(c))}</div><span>${n}</span></div>`).join('')}</div></div>`,
   (t, l, now) => { const i = zonePick.findLastIndex(z => now >= z[0]), [when, zone, row] = zonePick[Math.max(0, i)]; l.all('.z').forEach((e, k) => { const c = ZONES[k][2], here = k === zone, flash = here && i > 0 ? 1 - ease(now, when, when + .5) : 0; e.style.background = rgb(c, k === 7 ? .05 : here ? .42 + .4 * flash : .15); e.style.boxShadow = here ? `inset 0 0 0 1.400px ${rgb(c, .95)}, 0 0 ${18 * flash}px ${rgb(c, .9 * flash)}` : 'none'; }); l.q('.ti').textContent = ZONES[zone][0]; l.q('.li').style.top = -listAt.at(now) + 'px'; const s = l.q('.sel'); s.style.top = row * 26 + 'px'; s.style.background = rgb(CHOICES[row][2], .22); });
 
@@ -244,14 +257,14 @@ arrival(59.5, 61, { title: 'AirPods Pro', value: 'Connecté', ic: 'airpods', col
 arrival(61, 62.5, { title: 'Photos de vacances', value: '12 Go libres', ic: 'drive', color: VIOLET });
 arrival(62.5, 64.5, { title: 'Maison', value: 'Privé, très rapide', color: [.40, .80, 1], net: 624 });
 arrival(64.5, 66.5, { title: 'Le Mac chauffe', value: '97 °C, surtout Montage', ic: 'thermo', color: HOT, action: 'Quitter', press: 65.95 });
-arrival(66.5, 68, { title: 'Son trop fort', value: '90 %, pense à tes oreilles', ic: 'ear', color: AMBER, action: 'Baisser', press: 67.6 });
+arrival(66.5, 68, { title: 'Son trop fort', value: '90 %, pensez à vos oreilles', ic: 'ear', color: AMBER, action: 'Baisser', press: 67.6 });
 
 // Claude Code.
-const SESSIONS = [['Refonte du site', 'travaille depuis 4 min', '1,2 Go', '1,8 W', .38, .39], ['Moteur du jeu', 'travaille depuis 25 min', '3,2 Go', '4,6 W', 1, 1], ['Notes de version', 'attend ta réponse', '412 Mo', '0,05 W', .13, .05]];
+const SESSIONS = [['Refonte du site', 'travaille depuis 4 min', '1,2 Go', '1,8 W', .38, .39], ['Moteur du jeu', 'travaille depuis 25 min', '3,2 Go', '4,6 W', 1, 1], ['Notes de version', 'attend votre réponse', '412 Mo', '0,05 W', .13, .05]];
 layer(68.03, 73.95, 'sessions', `<div class="abs row" style="left:24px;right:26px;top:32px;height:54px;gap:11px"><div class="num" style="font-size:34px;font-weight:600">3</div><div><div class="t" style="font-size:14px;font-weight:600">Claude ouverts</div><div class="t su" style="font-size:11.500px;font-weight:500;color:rgba(255,255,255,.68);margin-top:1px"></div></div>${[['4,8 Go', 'mémoire', 62], ['6,4 W', 'énergie', 52]].map(([v, n, w], i) => `<div style="width:${w}px;text-align:right;${i ? '' : 'margin-left:auto'}"><div class="num" style="font-size:14px;font-weight:600">${v}</div><div class="t" style="font-size:10.500px;font-weight:500;color:rgba(255,255,255,.6);margin-top:1px">${n}</div></div>`).join('')}</div>
   <div class="abs col" style="left:14px;right:14px;top:86px;gap:4px">${SESSIONS.map(([n, s, m, w]) => `<div class="row ss" style="height:42px;padding:0 12px 0 9px;gap:10px;border-radius:15px;background:rgba(255,255,255,.12)"><div class="row sp" style="width:22px;justify-content:center"></div><div style="flex:1"><div class="t" style="font-size:13px;font-weight:600">${n}</div><div class="t sx" style="font-size:11px;font-weight:500;color:${rgb(TONE.claude)};margin-top:1px">${s}</div></div>${[[m, 'rgba(255,255,255,.75)', 62, 'gm'], [w, rgb(TONE.claude), 52, 'gw']].map(([v, c, wd, k]) => `<div class="col" style="width:${wd}px;align-items:flex-end;gap:4px"><div class="num" style="font-size:12px;font-weight:600;color:rgba(255,255,255,.92)">${v}</div><div style="position:relative;width:42px;height:3px;border-radius:2px;background:rgba(255,255,255,.16)"><div class="abs ${k}" style="left:0;top:0;height:3px;border-radius:2px;background:${c}"></div></div></div>`).join('')}</div>`).join('')}</div>`,
   (t, l, now) => { const ask = now >= 71.5; l.q('.su').textContent = ask ? '2 travaillent, 1 attend' : '3 travaillent'; l.all('.sp').forEach((e, i) => { const q = i === 2 && ask, k = q ? 'q' : 'a'; if (e.dataset.k !== k) { e.dataset.k = k; e.innerHTML = q ? icon('question', 18, '#ffd60a') : icon('asterisk', 17, rgb(TONE.claude)); } e.firstChild.style.transform = q ? `scale(${mix(.4, 1, spring(now - 71.5, .5, .5))})` : `rotate(${-now * 72 - i * 20}deg)`; });
-    l.all('.sx')[2].textContent = ask ? 'attend ta réponse' : 'travaille depuis 2 min'; l.all('.ss').forEach((e, i) => { const q = spring(now - 68.12 - i * .125, .5, .22), f = i === 2 && ask ? 1 - ease(now, 71.5, 72.6) : 0; e.style.opacity = clamp(q * 1.2); e.style.transform = `translateY(${18 * (1 - q)}px)`; e.style.background = `rgba(255,255,255,${.12 + .16 * f})`; }); for (const [c, j] of [['.gm', 4], ['.gw', 5]]) l.all(c).forEach((e, i) => e.style.width = Math.max(.07, SESSIONS[i][j] * outCubic((now - 68.4 - i * .12) / .8)) * 100 + '%'); });
+    l.all('.sx')[2].textContent = ask ? 'attend votre réponse' : 'travaille depuis 2 min'; l.all('.ss').forEach((e, i) => { const q = spring(now - 68.12 - i * .125, .5, .22), f = i === 2 && ask ? 1 - ease(now, 71.5, 72.6) : 0; e.style.opacity = clamp(q * 1.2); e.style.transform = `translateY(${18 * (1 - q)}px)`; e.style.background = `rgba(255,255,255,${.12 + .16 * f})`; }); for (const [c, j] of [['.gm', 4], ['.gw', 5]]) l.all(c).forEach((e, i) => e.style.width = Math.max(.07, SESSIONS[i][j] * outCubic((now - 68.4 - i * .12) / .8)) * 100 + '%'); });
 
 // ───────────── Les mots ─────────────
 const words = [];
@@ -264,21 +277,28 @@ function say(from, to, text, { y = 868, size = 82, color, weight, step = .055, b
 function drawWords(t) {
   for (const s of words) {
     const on = t >= s.from && t < s.to + s.out; s.el.style.display = on ? 'block' : 'none'; if (!on) continue;
-    const z = inCubic((t - s.to) / s.out); if (s.drift) { s.el.style.willChange = 'transform'; s.el.style.transform = `translateY(-50%) scale(${(1 + s.drift * (t - s.from)).toFixed(5)})`; }
+    const z = inCubic((t - s.to) / s.out); if (s.drift) { s.el.style.willChange = 'transform'; s.el.style.transform = `translateY(-50%) scale(${(1 + s.drift * (t - s.from) + (s.drift ? .10 * Math.exp(-(t - s.from) * 7) : 0)).toFixed(5)})`; }
     s.w.forEach((w, i) => { const k = 1 - Math.pow(1 - clamp((t - s.from - i * s.step) / .62), 4), b = (1 - k) * s.blur + z * 12; w.style.opacity = clamp(k * 1.15) * (1 - z); w.style.filter = b > .06 ? `blur(${b.toFixed(2)}px)` : 'none'; w.style.transform = `translateY(${((1 - k) * s.rise - z * 14).toFixed(2)}px)`; });
   }
 }
+// Le nom s'écrit d'un trait sur l'écran du MacBook.
+const title = document.createElement('div'); title.className = 'abs'; title.style.cssText = 'left:-735px;width:1470px;top:362px;display:none'; title.innerHTML = `<div style="display:flex;justify-content:center">${logotype(114)}</div>`; $('#free').append(title);
+function drawTitle(t) {
+  const on = t >= 8.3 && t < 11.45; title.style.display = on ? 'block' : 'none'; if (!on) return;
+  const z = inCubic((t - 11.15) / .3); writeLogo(title.querySelector('svg'), t - 8.35, { each: .06, last: .85 }); title.style.opacity = 1 - z; title.style.filter = `${z > .01 ? `blur(${z * 12}px) ` : ''}drop-shadow(0 6px 26px rgba(20,10,60,.28))`;
+}
+cue(8.4, 'write');
 const soft = c => rgb(c.map(v => mix(v, 1, .12)));
 say(1.0, 3.1, 'Une encoche.', { y: 800, size: 92, step: .12, rise: 18, blur: 20 }); say(3.4, 5.5, 'Elle ne sert à rien.', { y: 800, size: 92, step: .1, rise: 18, blur: 20 }); say(5.9, 7.55, 'Enfin, jusqu’ici.', { y: 800, size: 92, step: .12, rise: 18, blur: 20 });
-say(8.55, 11.15, 'Aero Notch', { y: 460, size: 236, step: .09, rise: 60, blur: 26, spacing: -.045, onScreen: true }); say(9.25, 11.15, 'L’encoche prend vie.', { y: 642, size: 66, weight: 500, rise: 30, onScreen: true });
+say(9.35, 11.15, 'Votre encoche prend vie.', { y: 648, size: 88, weight: 500, rise: 30, onScreen: true });
 say(12.25, 14.35, 'La musique s’annonce.'); say(14.55, 16.35, 'Et donne sa couleur.'); say(17.35, 19.7, 'Tout se pilote d’ici.');
-say(20.25, 21.75, 'Les messages arrivent ici.'); say(22.2, 23.75, 'Ceux des sites aussi.'); say(24.25, 25.7, 'Ou attendent que tu aies fini.');
+say(20.25, 21.75, 'Vos messages arrivent ici.'); say(22.2, 23.75, 'Les sites aussi.'); say(24.25, 25.7, 'Ou attendent que vous ayez fini.');
 say(26.1, 27.1, 'Volume.'); say(27.35, 28.35, 'Luminosité.', { color: soft([1, .86, .46]) }); say(28.95, 30.85, 'Clavier.', { y: 470, size: 150, color: soft(TONE.ice), onScreen: true });
-say(31.95, 33.7, 'Un doigt au bord.', { y: 640, size: 112, onScreen: true }); say(35.05, 36.75, 'Deux touches au coin.', { y: 868 }); say(37.3, 39.7, 'Chaque coin, son raccourci.', { y: 900 });
-say(40.35, 42.1, 'Dépose.', { y: 880 }); say(42.75, 45.2, 'Convertis.', { y: 880 }); say(45.75, 47.6, 'Envoie.', { y: 880 });
+say(31.95, 33.7, 'Un doigt au bord.', { y: 640, size: 112, onScreen: true }); say(35.05, 36.75, 'Deux touches au coin.', { y: 868 }); say(37.3, 39.7, 'Chaque coin, votre raccourci.', { y: 900 });
+say(40.35, 42.1, 'Déposez.', { y: 880 }); say(42.75, 45.2, 'Convertissez.', { y: 880 }); say(45.75, 47.6, 'Envoyez.', { y: 880 });
 say(48.2, 49.75, 'Six outils. Zéro fenêtre.'); say(50.15, 51.8, 'Minuteur.', { color: soft(TONE.timer) }); say(52.15, 53.8, 'Chrono.', { color: soft(TONE.stopwatch) }); say(54.15, 55.8, 'Batteries.', { color: soft(TONE.batteries) }); say(56.15, 57.75, 'Mémoire.', { color: soft(TONE.memory) });
-say(58.2, 62.2, 'Ce qui se branche se voit.'); say(62.65, 64.2, 'Le Wi-Fi se mesure.'); say(64.65, 67.75, 'Et quand ça chauffe, elle prévient.');
-say(68.3, 73.7, 'Même tes sessions Claude Code.', { y: 930, size: 74 });
+say(58.2, 62.2, 'Ce qui se branche se voit.'); say(62.65, 64.2, 'Le Wi-Fi se mesure.'); say(64.65, 67.75, 'Et quand ça chauffe, elle vous prévient.');
+say(68.3, 73.7, 'Même vos sessions Claude Code.', { y: 930, size: 74 });
 say(74.5, 75.95, 'Aucun compte.', { y: 540, size: 128, drift: .022 }); say(76.25, 77.7, 'Aucune statistique.', { y: 540, size: 128, drift: .022 }); say(78, 79.6, 'Aucune donnée collectée.', { y: 540, size: 128, drift: .022 });
 say(88.0, 89.5, 'Quand il n’y a rien à dire,', { y: 800, size: 78, rise: 18 }); say(89.75, 91.5, 'elle disparaît.', { y: 800, size: 78, rise: 18 });
 [1.0, 3.4, 5.9].forEach((t, i) => cue(t, 'breath', { p: i })); [74.5, 76.25, 78].forEach((t, i) => cue(t, 'word', { p: i }));
@@ -292,7 +312,7 @@ function tile(when, c, r, cw, ch, name, tone, html, update) {
 }
 const z = (k, html, style = '') => `<div class="abs" style="zoom:${k};${style}">${html}</div>`, center = html => `<div class="abs row" style="left:0;right:0;top:0;bottom:44px;justify-content:center">${html}</div>`;
 const RIV = rgb(brightOf(COVERS[0].rgb));
-tile(0, 2, 1, 2, 2, '', [.55, .40, .85], `<div class="abs col" style="inset:0;align-items:center;justify-content:center;gap:20px"><img src="${logo}" style="width:210px;height:210px"><div style="font-family:'Inter Display';font-weight:600;font-size:62px;letter-spacing:-.04em">Aero Notch</div></div>`, (t, l) => { l.q('img').style.transform = `scale(${mix(.7, 1, spring(t, .7, .35))})`; });
+tile(0, 2, 1, 2, 2, '', [.55, .40, .85], `<div class="abs col" style="inset:0;align-items:center;justify-content:center;gap:20px"><img src="${logo}" style="width:210px;height:210px">${logotype(38)}</div>`, (t, l) => { l.q('img').style.transform = `scale(${mix(.7, 1, spring(t, .7, .35))})`; });
 tile(.5, 0, 0, 2, 2, 'Musique et vidéo', COVERS[0].rgb, `<div class="abs" style="left:28px;top:28px;width:284px;height:284px;border-radius:62px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.4)">${coverSvg(0).replaceAll('g1', 'g1b')}</div><div class="abs" style="right:44px;top:112px">${waveHtml(156, 116, RIV)}</div><div class="abs" style="left:28px;right:28px;top:352px;height:10px;border-radius:5px;background:rgba(255,255,255,.18)"><div class="f" style="height:10px;border-radius:5px;background:${RIV}"></div></div>`, (t, l, now) => { drawWave(l.q('.wave'), now); l.q('.f').style.width = 38 + t * 2.2 + '%'; });
 tile(.75, 4, 0, 2, 1, 'Volume, luminosité, clavier', [.55, .55, .62], `<div class="abs col" style="left:28px;right:28px;top:32px;gap:17px">${[[speaker(27), '#fff', .7], [icon('sun', 29, '#ffdb75'), '#ffdb75', .88], [icon('keylight', 29, '#99e0ff'), '#99e0ff', .5]].map(([i, c]) => `<div class="row" style="gap:18px"><div class="row" style="width:36px;justify-content:center">${i}</div><div style="flex:1;height:11px;border-radius:6px;background:rgba(255,255,255,.16)"><div class="f" style="height:11px;border-radius:6px;background:${c}"></div></div></div>`).join('')}</div>`, (t, l) => l.all('.f').forEach((e, i) => e.style.width = [70, 88, 52][i] * spring(t - .1 - i * .1, .7, .15) + '%'));
 tile(1, 2, 0, 2, 1, 'Notifications', [.30, .80, .40], `<div class="abs row" style="left:28px;top:32px;gap:22px"><div style="zoom:2">${bubble.replaceAll('gm', 'gmb')}</div><div><div style="font-size:29px;font-weight:600;letter-spacing:-.02em">Camille</div><div style="font-size:24px;font-weight:500;color:rgba(255,255,255,.75);letter-spacing:-.02em;margin-top:5px">Tu viens ce soir ?</div></div></div>`, (t, l) => { l.q('svg').style.transform = `scale(${mix(.4, 1, spring(t, .55, .4))})`; });
@@ -314,18 +334,36 @@ function drawBento(t) {
 
 // ───────────── La signature ─────────────
 const sign = document.createElement('div'); sign.className = 'abs'; sign.style.cssText = 'position:absolute;inset:0'; $('#text').append(sign);
-sign.innerHTML = `<img src="${logo}" style="position:absolute;left:${W / 2 - 104}px;top:206px;width:208px;height:208px"><div class="cap n" style="top:446px;font-size:136px;letter-spacing:-.045em">Aero Notch</div><div class="cap g" style="top:622px;font-size:46px;font-weight:500;letter-spacing:-.025em;color:rgba(255,255,255,.82)">Gratuite. Code ouvert.</div><div class="cap u" style="top:744px;font-size:34px;font-weight:500;letter-spacing:-.015em;color:#8fb8ff">github.com/Nintai08/AeroNotch</div><div class="cap m" style="top:958px;font-size:19px;font-weight:400;font-family:Inter;letter-spacing:-.005em;line-height:1.500;color:rgba(255,255,255,.42)">MacBook avec encoche, puce Apple, macOS 26 ou plus récent. Images recréées d’après l’app, séquences accélérées.<br>Projet indépendant, sans lien avec Apple ni Anthropic.</div>`;
-cue(92, 'final');
+sign.innerHTML = `<img src="${logo}" style="position:absolute;left:${W / 2 - 100}px;top:182px;width:200px;height:200px"><div class="n" style="position:absolute;left:0;right:0;top:432px;display:flex;justify-content:center">${logotype(92, { light: ['#4aa3ff', '#8a6bff', '#ff5fa2', '#ff9a5a', '#ffd27a'] })}</div><div class="cap g" style="top:622px;font-size:46px;font-weight:500;letter-spacing:-.025em;color:rgba(255,255,255,.82)">Gratuite. Code ouvert.</div><div class="cap u" style="top:744px;font-size:34px;font-weight:500;letter-spacing:-.015em;color:#8fb8ff">github.com/Nintai08/AeroNotch</div><div class="cap m" style="top:958px;font-size:19px;font-weight:400;font-family:Inter;letter-spacing:-.005em;line-height:1.500;color:rgba(255,255,255,.42)">MacBook avec encoche, puce Apple, macOS 26 ou plus récent. Images recréées d’après l’app, séquences accélérées.<br>Projet indépendant, sans lien avec Apple ni Anthropic.</div>`;
+cue(92, 'final'); cue(92.1, 'write');
 function drawSign(t) {
   sign.style.display = t >= 92 ? 'block' : 'none'; if (t < 92) return; sign.style.willChange = 'transform'; sign.style.transform = `scale(${(1 + .005 * (t - 92)).toFixed(5)})`; const img = sign.querySelector('img'), k = spring(t - 92, .8, .28); img.style.transform = `scale(${mix(.55, 1, k) * (1 + .012 * (t - 92) / 6)})`; img.style.opacity = clamp((t - 92) / .18);
-  for (const [q, at] of [['.n', 92.12], ['.g', 92.75], ['.u', 93.25], ['.m', 93.9]]) { const e = sign.querySelector(q), v = 1 - Math.pow(1 - clamp((t - at) / .8), 4); e.style.opacity = v; e.style.filter = v < .995 ? `blur(${(1 - v) * 14}px)` : 'none'; e.style.transform = `translateY(${(1 - v) * 22}px)`; }
+  writeLogo(sign.querySelector('.logotype'), t - 92.05, { each: .06, last: .8, late: .2 });
+  for (const [q, at] of [['.g', 93.1], ['.u', 93.55], ['.m', 94.1]]) { const e = sign.querySelector(q), v = 1 - Math.pow(1 - clamp((t - at) / .8), 4); e.style.opacity = v; e.style.filter = v < .995 ? `blur(${(1 - v) * 14}px)` : 'none'; e.style.transform = `translateY(${(1 - v) * 22}px)`; }
 }
 
 // ───────────── L'image à l'instant t ─────────────
 const world = new World($('#gl'));
 const veil = new Track(1).to(.15, 0, 1.6, 0), sweep = t => ease(t, .2, 2.2) * (1 - ease(t, 7.2, 7.9)) + ease(t, 90.2, 91.2) * (1 - ease(t, 91.5, 92));
-function seek(t) {
-  const v = viewAt(t), black = (t >= 74.25 && t < 87.3) || t >= 92, c = camera(v, W, H), [w, h, r] = boxTrack.at(t), f = faceAt(t);
+// Les coupes fouettées [temps, sens] et les petits coups de zoom sur la musique [temps, force].
+const WHIPS = [[32, 1], [40, -1], [60, 1], [64, -1], [76, 1], [88, -1], [98, 1], [104, 1]], PUNCHES = [[20, .05], [22, .035], [24, .035], [27, .03], [30, .025], [35, .035], [37, .035], [42, .035], [56, .22], [61, .02], [62, .02], [63, .02], [67, .035], [70, .02], [72, .035], [74, .03], [80, .035], [82, .035], [84, .035], [86, .035], [91, .035], [93, .035], [95, .035], [101, .04], [108, .03]];
+WHIPS.forEach(([b, way]) => CUES.push({ T: b * BEAT, name: 'whip', p: way }));
+function view(T) {
+  const v = { ...viewAt(scene(T)) };
+  for (const [b, way] of WHIPS) { const d = T - b * BEAT, k = d < 0 ? -Math.pow(clamp((d + .15) / .15), 2.4) : d < .7 ? Math.exp(-d * 12.5) : 0; if (d > -.15 && k) { v.x -= way * k * 350; v.yaw += way * k * .20; v.s *= 1 + .10 * Math.abs(k); } }
+  for (const [b, a] of PUNCHES) { const d = T - b * BEAT; if (d >= 0 && d < .8) v.s *= 1 + a * Math.exp(-d * 8.5); }
+  return v;
+}
+/// De combien l'image bouge pendant que l'obturateur est ouvert, en points : au-delà de quelques-uns, filmer.js floute.
+const CUTS = [8, 34.001, 34.751, 37.001, 48.001, 58.001, 68.001, 74.25, 87.3, 92, 20, 26, 40].map(played);
+function motion(T, open) {
+  const t = scene(T); if (isBlack(t)) return 0;
+  const a = view(T), b = view(T + open); if (CUTS.some(c => c > T - .0005 && c < T + open + .0005)) return 0;
+  return Math.hypot((b.x - a.x) * a.s, (b.y - a.y) * a.s) + Math.abs(b.yaw - a.yaw) * 420 + Math.abs(b.pitch - a.pitch) * 420 + Math.abs(Math.log(b.s / a.s)) * 700;
+}
+const isBlack = t => (t >= 74.25 && t < 87.3) || t >= 92;
+function seek(T) {
+  const t = scene(T), v = view(T), black = isBlack(t), c = camera(v, W, H), [w, h, r] = boxTrack.at(t), f = faceAt(t);
   const gl = $('#gl'), ui = $('#ui'); gl.style.display = ui.style.display = black ? 'none' : 'block';
   if (!black) {
     const px = gl.width / W, p = palette.at(t), g = arrivalLight(t);
@@ -335,9 +373,9 @@ function seek(t) {
     $('#clip').style.cssText = `left:${-w / 2}px;width:${w}px;height:${Math.max(h, 0)}px;border-radius:0 0 ${r}px ${r}px`;
     drawLayers(t); drawCover(t); drawPointer(t);
   }
-  drawWords(t); drawBento(t); drawSign(t);
+  drawWords(t); drawTitle(t); drawBento(t); drawSign(t);
   // Les coupes : un souffle de noir à l'entrée et à la sortie des grands moments.
   $('#veil').style.opacity = Math.max(clamp(veil.at(t)), ease(t, 73.95, 74.25) * (t < 75 ? 1 : 0), t > 87 && t < 88 ? 1 - ease(t, 87.35, 87.9) : 0, t < 92 ? ease(t, 91.6, 92) : 0); $('#veil').style.display = +$('#veil').style.opacity > .002 && !(t >= 74.25 && t < 87.3) && t < 92 ? 'block' : 'none';
-  $('#text').style.opacity = 1 - ease(t, 97.2, 97.95);
+  $('#text').style.opacity = 1 - ease(t, 97.1, 97.95);
 }
-function ready(scale) { const c = $('#gl'); c.width = Math.round(W * scale); c.height = Math.round(H * scale); return Promise.all([document.fonts.ready, ...[...document.images].map(i => i.decode())]).then(() => { seek(20.5); seek(0); return CUES.sort((a, b) => a.t - b.t); }); }
+function ready(scale) { const c = $('#gl'); c.width = Math.round(W * scale); c.height = Math.round(H * scale); return Promise.all([document.fonts.ready, ...[...document.images].map(i => i.decode())]).then(() => { seek(20.5); seek(0); return { duration: DURATION, cues: CUES.map(({ T, t, ...c }) => ({ t: +(T ?? played(t)).toFixed(3), ...c })).sort((a, b) => a.t - b.t) }; }); }
