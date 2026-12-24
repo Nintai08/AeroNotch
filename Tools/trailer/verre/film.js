@@ -192,7 +192,7 @@ function shoot(t, to, jit, i, n) {
 }
 function seek(t) {
   const cut = Object.values(CUT).findLast(c => t >= c - 1e-6), next = Object.values(CUT).find(c => c > t + 1e-6) ?? DURATION, open = Math.min(SHUTTER, next - t - 4e-3), frame = Math.round(t * FPS), take = t >= CUT.take && t < CUT.message, wet = dropAt(t), fast = t - cut < .9 || (take && t > SNAP + .7 && t < HIT + .5) || (t > HIT2 - .7 && t < HIT2 + .5 && t < CUT.sign);
-  const n = (t >= CUT.mission && t < CUT.mission + .34) || (t > HIT2 + .1 && t < HIT2 + .62) ? 14 : fast ? 8 : wet ? 6 : 3; lens.expose(n, lens.sharp, (i, to, jit) => shoot(t + open * i / Math.max(1, n - 1), to, jit, i, n));
+  const n = t > HIT2 - .02 && t < HIT2 + .62 ? 22 : t >= CUT.mission && t < CUT.mission + .34 ? 14 : fast ? 8 : wet ? 6 : 3; lens.expose(n, lens.sharp, (i, to, jit) => shoot(t + open * i / Math.max(1, n - 1), to, jit, i, n));
   lens.develop(lens.scene, { fade: 1 - veil(t), frame, soft: wet ? .8 : 0, ...(take ? { blur: mix(18, 11, glide(t, OPEN - .3, OPEN + .6)), streak: .6, bloom: 1 } : t >= CUT.sign ? { blur: 6, streak: .5, bloom: 1 } : t >= CUT.goutte || t < CUT.take ? { blur: 12, streak: .6, bloom: 1.25 } : { blur: 11, streak: .55, bloom: 1 }) });
   const flat = t >= OPEN && t < CUT.sign; $('#ui').style.display = flat ? 'block' : 'none';
   if (flat) { const [w, h, r] = boxAt(t); $('#ui').style.transform = eyeAt(t + open / 2).css(1); $('#clip').style.cssText = `left:${-w / 2}px;width:${w}px;height:${Math.max(h, 0)}px;border-radius:0 0 ${r}px ${r}px`; }

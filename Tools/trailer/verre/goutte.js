@@ -32,7 +32,7 @@ float sheet(vec3 p) {
     float c = length(vec2(sd - at, (p.y - y) * fix)) - th;
     c = smin(c, length(vec2(sd - at, (p.y - H) * fix)) - (0.05 + 0.085 * tip) * sat(s * 6.0) * v, 0.16);
     for (int i = 0; i < 13; i++) if (drops[i].w > 0.004) c = smin(c, length(p - drops[i].xyz) - drops[i].w, 0.12);
-    return smin(d, c, 0.40 * v + 0.002) * 0.55;
+    return smin(d, c, 0.40 * v + 0.002) * mix(0.55, 0.8, smoothstep(2.2, 3.4, sd));   // Le même pas de part et d'autre de la limite : sans quoi un fil s'y dessine.
 }
 float liquid(vec3 p) {
     float d = 1e3; vec3 w = toWorld(p);
