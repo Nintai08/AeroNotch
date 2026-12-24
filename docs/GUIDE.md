@@ -1,5 +1,6 @@
 # Guide d'utilisation
 
+- [Installer, mettre à jour, désinstaller](#installer-mettre-à-jour-désinstaller)
 - [Se servir de l'encoche](#se-servir-de-lencoche)
 - [Lecture](#lecture)
 - [Fichiers](#fichiers)
@@ -12,6 +13,20 @@
 - [Claude Code](#claude-code)
 - [Réglages](#réglages)
 - [Questions fréquentes](#questions-fréquentes)
+
+## Installer, mettre à jour, désinstaller
+
+**Installer** : ouvrir [Aero-Notch.dmg](https://github.com/Nintai08/AeroNotch/releases/latest/download/Aero-Notch.dmg) et glisser l'app dans Applications. Au premier lancement, macOS la bloque : Réglages Système › Confidentialité et sécurité › **Ouvrir quand même**.
+
+**Mettre à jour** : quitter l'app (clic droit sur l'encoche ouverte), puis refaire la même chose avec le nouvel installeur et choisir **Remplacer**. Les réglages sont gardés. L'app ne se met pas à jour seule.
+
+**Désinstaller** : quitter l'app, puis la mettre à la corbeille. Pour tout effacer, enlever aussi de `~/Library` :
+
+- `Preferences/fr.alexismarx.aeronotch.plist`, les réglages ;
+- `Application Support/Aero Notch`, les logos des sites ;
+- `Application Support/fr.alexismarx.aeronotch`, à regarder avant : des fichiers convertis peuvent y être rangés.
+
+L'utilisation de l'app est soumise aux [conditions d'utilisation](CONDITIONS.md).
 
 ## Se servir de l'encoche
 

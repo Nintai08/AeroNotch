@@ -2,13 +2,14 @@
 # Construit « Aero Notch.app » (sans Xcode) et le signe avec le certificat local, ou sans certificat s'il manque.
 #   ./build.sh            → version rapide à compiler, pour les essais, dans ./build/
 #   ./build.sh --install  → version finale : vérifications, installation dans /Applications, lancement
+#   ./build.sh --dmg      → version finale et son installeur, build/Aero-Notch.dmg, sans rien installer
 set -euo pipefail
 cd "$(dirname "$0")"
-APP_NAME="Aero Notch"; BUNDLE_ID="fr.alexismarx.aeronotch"; VERSION="0.8.0"
+APP_NAME="Aero Notch"; BUNDLE_ID="fr.alexismarx.aeronotch"; VERSION="0.8.1"
 IDENTITY="${IDENTITY:-Nuuki Cyril Local Signing}"; OUT="build/$APP_NAME.app"
 # Sans certificat, l'app marche aussi, mais macOS redemande les autorisations après chaque nouvelle version.
 security find-identity -p codesigning | grep -qF "$IDENTITY" || IDENTITY="-"
-CONFIG=debug; [ "${1:-}" = "--install" ] && CONFIG=release
+CONFIG=debug; case "${1:-}" in --install|--dmg) CONFIG=release;; esac
 
 # Les vérifications et l'app se compilent en même temps, chacune dans son dossier.
 swift run --scratch-path .build/verif CoreChecks > build-verif.log 2>&1 & CHECKS=$!
@@ -27,6 +28,8 @@ if [ -f Tools/make-icon.swift ] && { [ ! -f build/AppIcon.icns ] || [ Tools/make
   iconutil -c icns build/AppIcon.iconset -o build/AppIcon.icns
 fi
 [ -f build/AppIcon.icns ] && cp build/AppIcon.icns "$OUT/Contents/Resources/AppIcon.icns"
+
+cp LICENSE "$OUT/Contents/Resources/LICENSE.txt"
 
 cat > "$OUT/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -50,12 +53,14 @@ cat > "$OUT/Contents/Info.plist" <<PLIST
     <key>NSAllowsLocalNetworking</key><true/>
     <key>NSExceptionDomains</key><dict><key>captive.apple.com</key><dict><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict></dict>
   </dict>
-  <key>NSHumanReadableCopyright</key><string>Alexis Marx, 2026</string>
+  <key>NSHumanReadableCopyright</key><string>© 2026 Alexis Marx. Gratuit, vente interdite (licence MIT + Commons Clause).</string>
 </dict></plist>
 PLIST
 codesign --force --sign "$IDENTITY" "$OUT/Contents/Resources/liblecture.dylib" 2>/dev/null
 codesign --force --sign "$IDENTITY" --identifier "$BUNDLE_ID" "$OUT" 2>/dev/null
 codesign --verify --strict "$OUT" && echo "signature valide : $OUT"
+
+if [ "${1:-}" = "--dmg" ]; then Tools/installeur/faire.sh; fi
 
 if [ "${1:-}" = "--install" ]; then
   # Seulement celle qui est installée, pas un essai en cours.

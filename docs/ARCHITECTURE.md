@@ -127,6 +127,7 @@ APP="build/Aero Notch.app/Contents/MacOS/AeroNotch"
 | `"$APP" --sante` | Affiche les mesures du moment |
 | `"$APP" --convertir image.png` | Essaie toutes les conversions d'un fichier |
 | `Tools/captures.sh` | Refait les images de la documentation |
+| `./build.sh --dmg` | Fait l'installeur (`Tools/installeur/`). dmgbuild place les icônes sans ouvrir le Finder ; il demande Python 3.10 |
 
 Règles suivies pour les essais : jamais de souris simulée sur l'écran, jamais de changement du volume réel, jamais de vrais messages dans les images.
 
@@ -135,4 +136,5 @@ Règles suivies pour les essais : jamais de souris simulée sur l'écran, jamais
 1. Changer `VERSION` dans `build.sh` et compléter `CHANGELOG.md`.
 2. `./build.sh --install`, puis essayer l'app installée.
 3. `Tools/captures.sh` si l'apparence a changé.
-4. Créer l'étiquette `vX.Y.Z` et la Release GitHub, avec l'app compressée par `ditto -c -k --keepParent`.
+4. `./build.sh --dmg`, puis ouvrir l'installeur pour le regarder.
+5. Créer l'étiquette `vX.Y.Z` et la Release GitHub avec `build/Aero-Notch.dmg`. Garder ce nom de fichier : le bouton « Télécharger » du README pointe toujours vers le dernier.

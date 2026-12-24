@@ -1,0 +1,40 @@
+name: Signaler une panne
+description: Quelque chose ne marche pas comme prévu
+labels: [bug]
+body:
+  - type: textarea
+    id: panne
+    attributes:
+      label: Que se passe-t-il ?
+      description: Ce qui était attendu, et ce qui arrive à la place.
+    validations:
+      required: true
+  - type: textarea
+    id: etapes
+    attributes:
+      label: Comment la reproduire ?
+      placeholder: |
+        1. Ouvrir l'encoche
+        2. Cliquer sur…
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version d'Aero Notch
+      description: Dans le Finder, choisir l'app puis ⌘I.
+      placeholder: 0.8.1
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: Mac et version de macOS
+      placeholder: MacBook Air M3, macOS 26.5
+    validations:
+      required: true
+  - type: textarea
+    id: image
+    attributes:
+      label: Capture d'écran
+      description: Facultatif. Cacher les messages et les noms avant de l'envoyer.

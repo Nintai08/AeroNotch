@@ -6,16 +6,44 @@
 
 **L'encoche du MacBook devient utile : musique, notifications, fichiers, outils et raccourcis, dans un verre presque invisible.**
 
-![Version](https://img.shields.io/badge/version-0.8.0-3b82f6)
+<a href="https://github.com/Nintai08/AeroNotch/releases/latest/download/Aero-Notch.dmg"><img src="docs/images/telecharger.png" width="360" alt="Télécharger Aero Notch pour Mac"></a>
+
+[![Version](https://img.shields.io/badge/version-0.8.1-3b82f6)](https://github.com/Nintai08/AeroNotch/releases/latest)
 ![macOS](https://img.shields.io/badge/macOS-26%2B-111111)
 ![Swift](https://img.shields.io/badge/Swift-6.2-f05138)
-![Puce](https://img.shields.io/badge/puce-Apple%20Silicon-6b7280)
+[![Licence](https://img.shields.io/badge/licence-MIT%20%2B%20Commons%20Clause-8b5cf6)](docs/CONDITIONS.md)
 
-[Guide d'utilisation](docs/GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Historique](CHANGELOG.md)
+[Installer](#installer) · [Guide](docs/GUIDE.md) · [Conditions d'utilisation](docs/CONDITIONS.md) · [Architecture](docs/ARCHITECTURE.md) · [Historique](CHANGELOG.md)
 
 <img src="docs/images/annonce.jpg" width="640" alt="L'encoche s'agrandit et annonce un nouveau morceau">
 
 </div>
+
+## Installer
+
+**Il faut** un MacBook avec encoche, une puce Apple et macOS 26 ou plus récent.
+
+1. **[Télécharger Aero-Notch.dmg](https://github.com/Nintai08/AeroNotch/releases/latest/download/Aero-Notch.dmg)** et l'ouvrir.
+2. **Glisser** Aero Notch dans Applications, puis lancer l'app.
+3. **Autoriser** l'app au premier lancement : Réglages Système › Confidentialité et sécurité › **Ouvrir quand même**.
+
+<div align="center"><img src="docs/images/installeur.webp" width="640" alt="Fenêtre de l'installeur : glisser Aero Notch dans Applications"></div>
+
+> [!NOTE]
+> L'étape 3 n'est à faire qu'une fois. macOS bloque l'app parce qu'elle n'est pas validée par Apple (notarisée), ce qui demande un compte développeur payant.
+
+<details>
+<summary><b>Versions précédentes</b></summary>
+
+| Version | Contenu | Téléchargement |
+|---|---|---|
+| 0.8.0 | Raccourcis du trackpad | [Aero-Notch-0.8.0.zip](https://github.com/Nintai08/AeroNotch/releases/download/v0.8.0/Aero-Notch-0.8.0.zip) |
+| 0.7.4 | Menu d'outils, avant les raccourcis | [Aero-Notch-0.7.4.zip](https://github.com/Nintai08/AeroNotch/releases/download/v0.7.4/Aero-Notch-0.7.4.zip) |
+| 0.6.1 | Avant le menu d'outils | [Aero-Notch-0.6.1.zip](https://github.com/Nintai08/AeroNotch/releases/download/v0.6.1/Aero-Notch-0.6.1.zip) |
+
+</details>
+
+Pour la fabriquer soi-même : [Compiler depuis les sources](#compiler-depuis-les-sources).
 
 ## En bref
 
@@ -24,6 +52,7 @@ Sur un MacBook, l'encoche ne sert à rien. Aero Notch la fait vivre comme la Dyn
 - **Native** : Swift, SwiftUI et AppKit, sans aucune dépendance externe.
 - **Discrète** : pas d'icône dans le Dock, et rien ne s'affiche par-dessus un jeu en plein écran.
 - **Privée** : pas de compte, pas de statistiques, aucune donnée collectée. Voir [Confidentialité](#confidentialité).
+- **Gratuite, code ouvert** : libre à chacun de l'utiliser, de la modifier et de la partager. Personne ne peut la vendre. Voir [Licence](#licence).
 
 ## Ce qu'elle fait
 
@@ -81,24 +110,14 @@ Si des sessions Claude Code tournent dans des terminaux, un bouton montre combie
 
 <img src="docs/images/claude.jpg" width="640" alt="Trois sessions Claude Code, leur mémoire et leur énergie">
 
-## Installation
-
-**Il faut** un MacBook avec encoche, une puce Apple et macOS 26 ou plus récent.
-
-### Depuis une version prête
-
-Télécharger `Aero-Notch-0.8.0.zip` dans les [Releases](../../releases), puis glisser l'app dans Applications.
-
-> [!NOTE]
-> L'app n'est pas validée par Apple (notarisée). Au premier lancement, macOS la bloque : il faut l'autoriser dans Réglages Système › Confidentialité et sécurité › « Ouvrir quand même ».
-
-### Depuis les sources
+## Compiler depuis les sources
 
 Les outils en ligne de commande d'Apple suffisent (`xcode-select --install`), Xcode n'est pas nécessaire.
 
 ```bash
 ./build.sh             # vérifications, puis version d'essai dans build/
 ./build.sh --install   # version finale, installée dans /Applications et lancée
+./build.sh --dmg       # version finale et son installeur, build/Aero-Notch.dmg
 ```
 
 Sans le certificat local de l'auteur, l'app est signée « ad hoc » : elle fonctionne, mais macOS redemande les autorisations après chaque nouvelle compilation. Pour utiliser son propre certificat : `IDENTITY="Mon certificat" ./build.sh`.
@@ -127,7 +146,7 @@ Toutes sont facultatives. Sans elles, seules les fonctions concernées manquent.
 - **Notifications de l'iPhone.** L'app sait les afficher, mais elles dépendent de la recopie de l'iPhone, qu'Apple ne propose pas dans l'Union européenne.
 - **Notifications coupées.** Une app sans notifications dans Réglages Système n'apparaît pas non plus dans l'encoche.
 - **Matériel.** Développée et essayée sur un seul Mac, un MacBook Air M3 sous macOS 26.5.
-- **Gestes du trackpad.** Nouveaux dans la 0.8.0 : vérifiés avec des gestes simulés, leur sensibilité peut encore changer.
+- **Gestes du trackpad.** Arrivés avec la 0.8.0 : vérifiés avec des gestes simulés, leur sensibilité peut encore changer.
 - **Langue.** L'interface n'existe qu'en français.
 
 ## Organisation du dépôt
@@ -137,14 +156,20 @@ Sources/NotchCore     Les règles : quoi montrer, quand, à quelle taille. Sans 
 Sources/AeroNotch     L'app : fenêtres, vues, lecture du système.
 Sources/CoreChecks    279 vérifications des règles, lancées à chaque compilation.
 Assistant/            Petite bibliothèque qui lit le morceau en cours.
-Tools/                Logo et images de la documentation, générés par du code.
-docs/                 Guide, architecture, images.
+Tools/                Installeur, logo et images de la documentation, générés par du code.
+docs/                 Guide, conditions d'utilisation, architecture, images.
 ```
 
-Le détail est dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Le détail est dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Pour signaler une panne ou proposer une modification : [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Droits
+## Licence
 
-© 2026 Alexis Marx. Tous droits réservés : ce dépôt ne donne pas de licence d'utilisation, de copie ou de redistribution.
+© 2026 Alexis Marx. Licence [MIT + Commons Clause](LICENSE).
+
+| Utiliser | Modifier | Partager gratuitement | Vendre |
+|:---:|:---:|:---:|:---:|
+| ✅ Oui | ✅ Oui | ✅ Oui, avec la licence | ❌ Non |
+
+Tout est expliqué en français dans les [conditions d'utilisation](docs/CONDITIONS.md).
 
 Projet indépendant, sans lien avec Apple ni Anthropic. macOS, MacBook, AirPods, AirDrop et Dynamic Island sont des marques d'Apple Inc. ; Claude est une marque d'Anthropic. Les morceaux, messages et sessions visibles sur les images sont inventés.

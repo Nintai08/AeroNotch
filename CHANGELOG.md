@@ -1,6 +1,15 @@
 # Historique
 
-Les versions suivent la forme `majeure.mineure.correctif`. Le code des versions 0.6.1, 0.7.4 et 0.8.0 est disponible par étiquette Git ; les étapes intermédiaires n'ont pas été conservées.
+Les versions suivent la forme `majeure.mineure.correctif`. Le code des versions 0.6.1, 0.7.4, 0.8.0 et 0.8.1 est disponible par étiquette Git ; les étapes intermédiaires n'ont pas été conservées.
+
+## 0.8.1 — 24 décembre 2026
+
+L'app se comporte comme la 0.8.0. Seules sa distribution et sa licence changent.
+
+### Ajouté
+- Installeur `Aero-Notch.dmg` : une fenêtre où glisser l'app dans Applications (`./build.sh --dmg`).
+- Licence MIT + Commons Clause, jointe à l'app : utilisation, modification et partage libres, vente interdite.
+- Conditions d'utilisation en français, guide de contribution, formulaires pour signaler une panne ou proposer une idée.
 
 ## 0.8.0 — 24 décembre 2026
 

@@ -1,0 +1,15 @@
+name: Proposer une idée
+description: Une fonction à ajouter ou à améliorer
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idee
+    attributes:
+      label: L'idée
+      description: Ce que l'encoche devrait faire, et à quel moment.
+    validations:
+      required: true
+  - type: textarea
+    id: usage
+    attributes:
+      label: À quoi elle servirait
