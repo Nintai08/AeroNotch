@@ -25,7 +25,7 @@ L'interface est **recréée** d'après le code Swift, pas filmée : si l'app cha
 
 ## « La goutte », dans `verre/`
 
-31,5 secondes, 2560 × 1072 (cinémascope), 24 images par seconde. Tout se passe devant le Mac : une goutte pend au-dessus de l'encoche, tombe dessus, et sa couronne se couche pour devenir la barre, sans coupe. Trois moments seulement (la musique, un message, le silence), puis le nom.
+24 secondes, 2560 × 1072 (cinémascope), 24 images par seconde. Tout se passe devant le Mac : une goutte pend au-dessus de l'encoche, tombe dessus, et sa couronne se couche pour devenir la barre, sans coupe. Ensuite, le film a un tempo (120 battements par minute) : chaque coupe tombe sur un temps et les plans raccourcissent jusqu'à « Le silence », puis le nom.
 
 ```bash
 verre/faire.sh                                                                    # dans build/trailer-verre
