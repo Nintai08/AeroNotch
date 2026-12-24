@@ -275,7 +275,11 @@ function camera({ x, y, z = 0, s, yaw = 0, pitch = 0, roll = 0 }, W, H) {
   const from = add(add(add([0, 0, 0], N, Math.cos(pitch) * Math.cos(yaw)), V, Math.sin(pitch)), X0, Math.sin(yaw) * Math.cos(pitch));
   const C = add(at, from, D), Z = from.map(v => -v); let X = unit(cross(Z, V)), Y = cross(X, Z);
   const cr = Math.cos(roll), sr = Math.sin(roll), X2 = add(X.map(v => v * cr), Y, sr), Y2 = add(Y.map(v => v * cr), X, -sr); X = X2; Y = Y2;
-  // Le plan de l'écran vers l'image : ce que le CSS doit appliquer à l'interface.
+  return seen(C, X, Y, Z, F, W, H);
+}
+/// Ce que voit une caméra : le plan de l'écran vers l'image, c'est-à-dire ce que le CSS doit appliquer à l'interface.
+function seen(C, X, Y, Z, F, W, H) {
+  const sa = Math.sin(SCREEN.tilt), ca = Math.cos(SCREEN.tilt), V = [0, ca, -sa], X0 = [1, 0, 0];
   const O = add([0, 0, 0], V, SCREEN.h + SCREEN.below), rel = add(O, C, -1), down = V.map(v => -v);
   const row = A => [dot(A, X0), dot(A, down), dot(A, rel)], a = row(X), b = row(Y), c = row(Z), h = i => c[i];
   const m = [0, 1, 2].map(i => [F * a[i] + W / 2 * h(i), -F * b[i] + H / 2 * h(i), h(i)]);

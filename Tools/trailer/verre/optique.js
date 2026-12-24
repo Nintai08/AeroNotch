@@ -23,9 +23,9 @@ class Optique {
     this.program = src => { const p = g.createProgram(); g.attachShader(p, make(g.VERTEX_SHADER, VERT)); g.attachShader(p, make(g.FRAGMENT_SHADER, src)); g.bindAttribLocation(p, 0, 'p'); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(p)); return { p, loc: {} }; };
     this.pass = Object.fromEntries(Object.entries(PASS).map(([k, v]) => [k, this.program(HEAD + v)]));
     const target = (w, h) => { w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h)); const t = g.createTexture(); g.activeTexture(g.TEXTURE4); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA16F, w, h, 0, g.RGBA, g.HALF_FLOAT, null); for (const [a, b] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, a, b); const f = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0); if (g.checkFramebufferStatus(g.FRAMEBUFFER) !== g.FRAMEBUFFER_COMPLETE) throw new Error('cible ' + w + '×' + h); g.bindFramebuffer(g.FRAMEBUFFER, null); g.activeTexture(g.TEXTURE0); return { t, f, w, h }; };
-    this.scene = target(W, H); this.small = target(W * .6, H * .6); this.sharp = target(W, H); this.b1 = [target(W / 4, H / 4), target(W / 4, H / 4)]; this.b2 = [target(W / 16, H / 16), target(W / 16, H / 16)]; this.st = [target(W / 8, H / 4), target(W / 8, H / 4)];
+    this.scene = target(W, H); this.plate = target(W, H); this.front = target(1200, 795); this.sharp = target(W, H); this.b1 = [target(W / 4, H / 4), target(W / 4, H / 4)]; this.b2 = [target(W / 16, H / 16), target(W / 16, H / 16)]; this.st = [target(W / 8, H / 4), target(W / 8, H / 4)];
   }
-  uniforms(prog, u) { const g = this.g; g.useProgram(prog.p); for (const k in u) { const l = prog.loc[k] ??= g.getUniformLocation(prog.p, k), v = u[k]; if (!l) continue; if (typeof v === 'number') g.uniform1f(l, v); else g['uniform' + v.length + 'fv'](l, new Float32Array(v)); } }
+  uniforms(prog, u) { const g = this.g; g.useProgram(prog.p); for (const k in u) { const l = prog.loc[k] ??= g.getUniformLocation(prog.p, k), v = u[k]; if (!l) continue; if (typeof v === 'number') g.uniform1f(l, v); else if (Array.isArray(v[0])) g['uniform' + v[0].length + 'fv'](l, new Float32Array(v.flat())); else g['uniform' + v.length + 'fv'](l, new Float32Array(v)); } }
   run(prog, to, u, tex = {}) { const g = this.g; this.uniforms(prog, { px: [1 / (to ? to.w : this.W), 1 / (to ? to.h : this.H)], ...u }); let i = 4; for (const k in tex) { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, tex[k].t); g.uniform1i(prog.loc[k] ??= g.getUniformLocation(prog.p, k), i++); } g.activeTexture(g.TEXTURE0); g.bindFramebuffer(g.FRAMEBUFFER, to ? to.f : null); g.viewport(0, 0, to ? to.w : this.W, to ? to.h : this.H); g.drawArrays(g.TRIANGLES, 0, 3); }
   /// n prises réparties sur l'ouverture ; shoot(i, cible, décalage) en dessine une.
   expose(n, to, shoot) {
@@ -43,5 +43,8 @@ class Optique {
     this.run(P.fin, null, { fade, frame, streak, bloom, soft: soft * this.H / 1072 }, { A: a, B1: m, B2: y, S: v });
   }
 }
-/// La caméra de la goutte : d'où l'on regarde, vers où, et la focale.
-function eye(from, to, zoom, roll, h) { const Z = unit(add(to, from, -1)); let X = unit(cross(Z, [0, 1, 0])), Y = cross(X, Z); const c = Math.cos(roll), n = Math.sin(roll), X2 = add(X.map(v => v * c), Y, n); Y = add(Y.map(v => v * c), X, -n); return { C: from, X: X2, Y, Z, F: h * zoom }; }
+/// Une caméra de cinéma, sur sa grue : le point visé dans la pièce, la hauteur et l'angle d'où l'on regarde (la verticale reste verticale), le grossissement.
+function crane({ at, el, az, s, roll = 0 }, W, H) {
+  const F = H * 1.9, from = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)], C = add(at, from, F / s), Z = from.map(v => -v); let X = unit(cross(Z, [0, 1, 0])), Y = cross(X, Z);
+  const c = Math.cos(roll), n = Math.sin(roll), X2 = add(X.map(v => v * c), Y, n); Y = add(Y.map(v => v * c), X, -n); return seen(C, X2, Y, Z, F, W, H);
+}

@@ -25,7 +25,7 @@ L'interface est **recréée** d'après le code Swift, pas filmée : si l'app cha
 
 ## « La goutte », dans `verre/`
 
-38 secondes, 2560 × 1072 (cinémascope), 24 images par seconde. Une goutte se forme sous l'encoche, tombe, frappe l'écran ; l'encoche s'ouvre. Trois moments seulement (la musique, un message, le silence), puis le nom.
+31,5 secondes, 2560 × 1072 (cinémascope), 24 images par seconde. Tout se passe devant le Mac : une goutte pend au-dessus de l'encoche, tombe dessus, et sa couronne se couche pour devenir la barre, sans coupe. Trois moments seulement (la musique, un message, le silence), puis le nom.
 
 ```bash
 verre/faire.sh                                                                    # dans build/trailer-verre
@@ -34,7 +34,7 @@ node filmer.js /tmp/vues --page verre/index.html --cadre 804 --images 7.7,10.6  
 
 | Fichier | Rôle |
 |---|---|
-| `verre/goutte.js` | la goutte, la surface et la couronne, en trois dimensions : un rayon par pixel, réfraction et dispersion comprises |
+| `verre/goutte.js` | la goutte et la couronne, en trois dimensions dans la scène du Mac : un rayon par pixel, qui réfracte l'écran ; la couronne finit sur le contour exact de la barre |
 | `verre/monde.js` | l'écran : le verre de l'encoche, les plis du fond, le nom en relief |
 | `verre/optique.js` | l'objectif : obturateur, profondeur de champ, halo, traînées anamorphiques, vignettage, grain |
 | `verre/film.js` | le découpage : `CUT` donne l'instant de chaque plan, `PLANS` et `SHOTS` les caméras |

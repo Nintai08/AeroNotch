@@ -74,16 +74,16 @@ function suck(t, len, db = 0) {
 const drip = (n, t, rate, db, pan = 0, more = {}) => play('goutte' + n, t, { rate, db, pan, wet: .55, deep: .35, high: 9000, ...more });
 
 // ───────────── Le film ─────────────
-const T = Object.fromEntries(['rim', 'swell', 'neck', 'snap', 'fall', 'splash', 'silence', 'back', 'rise', 'wide', 'sign'].map(n => [n, at(n)])), [OPEN, MSG, FOCUS] = [0, 1, 2].map(i => at('open', i));
+const T = Object.fromEntries(['rim', 'swell', 'neck', 'snap', 'fall', 'splash', 'silence', 'wide', 'drop', 'sign'].map(n => [n, at(n)])), [OPEN, MSG, FOCUS] = [0, 1, 2].map(i => at('open', i));
 
-// 1. Sous l'encoche. Un doigt fait chanter un verre ; un archet, très loin ; une seule note de piano.
+// 1. Le Mac, dans le noir. Un doigt fait chanter un verre ; un archet, très loin ; une seule note de piano.
 play('vapeur', .3, { rate: .42, len: 3.8, db: -37, high: 1500, up: 1.2, down: .3, wet: .1 });
-note('contrebasse', 'F1', .55, { len: 6.6, db: -20, up: 1.8, down: .5, wet: .5, deep: .3, high: 600 });
+note('contrebasse', 'F1', .55, { len: T.neck - .2, db: -20, up: 1.8, down: .5, wet: .5, deep: .3, high: 600 });
 play('verre', .9, { rate: .4715, len: 3.3, db: -29, up: 1.4, down: .5, wet: .6, deep: .5, high: 2600, pan: x => mix(-.7, .5, x / 3.3) });
-play('verre_grave', .8, { rate: .794, len: 5.6, db: -21, up: 1.5, down: .8, wet: .5, deep: .4, high: 1200, pan: .2 });
+play('verre_grave', .8, { rate: .794, len: T.neck - .4, db: -21, up: 1.5, down: .8, wet: .5, deep: .4, high: 1200, pan: .2 });
 note('piano', 'F4', 1.35, { db: -15, len: 5, down: 1.5, wet: .6, deep: .6, high: 3600, pan: -.15 });
 suck(T.swell, 1.4, -10);
-// 2. Elle gonfle. De l'eau ralentie quatre fois : elle devient énorme.
+// 2. La goutte gonfle. De l'eau ralentie quatre fois : elle devient énorme.
 play('tom_doux', T.swell, { rate: .40, db: -13, wet: .6, deep: .6, to: hits }); play('caisse_douce', T.swell, { rate: .42, db: -11, wet: .4, deep: .4, to: hits }); note('piano', 'F1', T.swell, { db: -18, len: 4, down: 1.5, wet: .5, deep: .4 });
 drip(3, T.swell + .55, .20, -17, -.25, { high: 2200 }); drip(1, T.swell + 1.35, .15, -18, .25, { high: 1800 }); drip(2, T.swell + 1.95, .22, -21, 0, { high: 2200 });
 play('verre', T.swell + .3, { rate: .4715, len: 2.6, db: -27, up: 1, down: .3, wet: .6, deep: .5, high: 3000, pan: x => mix(.6, -.4, x / 2.6) });
@@ -94,7 +94,7 @@ play('verre', T.neck + .1, { rate: .944, len: len - .1, db: -24, shape: x => .05
 for (const [i, n, p] of [['contrebasse', 'F2', -.3], ['violoncelle', 'Gs2', .3], ['violoncelle', 'C3', .1], ['violoncelle', 'Cs3', -.1]]) note(i, n, T.neck, { len, db: -19, up: .3, shape: x => .1 + .9 * (x / len) ** 2, down: .015, wet: .25, high: x => 700 + 2600 * (x / len) ** 2, pan: p });
 play('souffle', T.snap, { back: true, rate: .9, from: 1.2, len: 1.3, db: -14, down: .015, high: 1500, wet: .1 });
 drip(2, T.snap, .62, -5, .1); drip(3, T.snap + .02, .85, -10, .1); play('eclat', T.snap, { rate: 1.4, db: -22, wet: .6, deep: .5 });
-// 4. La chute. Presque rien : un souffle qui passe, et un cœur.
+// 4. La chute vers l'encoche. Presque rien : un souffle qui passe, et un cœur.
 play('passage', T.snap + .12, { rate: .55, len: 1.5, db: -21, high: 700, up: .3, down: .6, wet: .4, pan: x => mix(-.2, .4, x) });
 play('caisse_douce', T.fall + .12, { rate: .82, db: -13, high: 280, wet: .15, deep: .3 }); play('caisse_douce', T.fall + .34, { rate: .90, db: -18, high: 280, wet: .15, deep: .3 });
 // 5. Le choc.
@@ -103,37 +103,34 @@ impact(T.splash, 0, { bright: 2, brass: [['tuba', 'F1', 0], ['trombone', 'F2', -
 play('embruns', T.splash + .02, { rate: 1.25, len: 4, db: -15, high: x => 12000 * Math.exp(-x * .9) + 900, low: 500, up: .01, down: 1.5, wet: .35, width: 1.4 });
 for (const [d, n, r, db, p] of [[.62, 3, 1.1, -21, .6], [.83, 2, 1.4, -23, -.7], [1.02, 3, 1.5, -24, .3], [1.31, 1, 1.2, -25, -.4], [1.46, 2, 1.05, -23, .75], [1.78, 3, .9, -23, -.6], [2.12, 2, 1.25, -26, .2]]) drip(n, T.splash + d, r, db, p);
 play('verre_grave', T.splash + .6, { rate: .794, from: 1, len: 2.4, db: -20, up: .9, down: .4, wet: .5, deep: .3, high: 1500 });
-suck(OPEN, 1.0, -5);
-// 6. L'encoche s'ouvre : le même poids, avec du métal et du verre.
+suck(OPEN, .8, -9);
+// 6. La couronne se couche et devient la barre : de l'eau, puis du métal et du verre.
 /// Le verre qui se déploie.
 function unfold(t, k) { play('plaque', t, { rate: .5, db: -13 + k, wet: .6, deep: .4, to: hits, high: 5000, pan: -.1 }); play('eclat', t + .01, { rate: .7, db: -13 + k, wet: .6, deep: .4, to: hits, pan: .2 }); play('cloche2', t, { rate: .75, db: -13 + k, wet: .6, deep: .4, to: hits, high: 6000, pan: .1 }); play('passage', t - .38, { rate: 1.15, db: -13 + k, high: 3800, wet: .35, pan: x => mix(-.6, .6, x / 1.2) }); }
-impact(OPEN, -4, { tune: 1.12, boom: -3, bright: -1, brass: [['tuba', 'Cs2', 0], ['trombone', 'Gs2', .3, -2], ['contrebasse', 'Cs2', -.3]] }); unfold(OPEN, 0);
+drip(1, OPEN - .30, .7, -14, -.3); drip(3, OPEN - .12, .55, -12, .3);
+impact(OPEN, -7, { tune: 1.12, boom: -5, bright: -1, brass: [['tuba', 'Cs2', 0], ['trombone', 'Gs2', .3, -2], ['contrebasse', 'Cs2', -.3]] }); unfold(OPEN, 0);
 chord(OPEN + .35, MSG - OPEN - .3, [['contrebasse', 'Cs2', 0, -1], ['violoncelle', 'Gs2', -.4], ['violoncelle', 'F3', .4, -2], ['cor', 'C4', -.2, -9]], -23, swell(0, 1.2, 3.1, 3.5));
 for (const [d, n, db, p] of [[.75, 'F4', -12, -.2], [1.25, 'Gs4', -13, 0], [1.75, 'C5', -11, .15], [2.50, 'Ds5', -11, .25], [3.12, 'C5', -14, .1]]) note('piano', n, OPEN + d, { db, pan: p, len: 3.5, down: 1.2, wet: .5, deep: .35, high: 5200 });
 // 7. Le message : plus léger. Deux notes de cloche.
 impact(MSG, -10, { tune: 1.33, boom: -5, bright: -2, piano: false }); unfold(MSG, -4);
 play('cloche', MSG + .30, { rate: .80, db: -13, pan: .15, len: 3.2, down: 1, wet: .5, deep: .45 }); play('cloche', MSG + .43, { rate: 1.067, db: -11, pan: .25, len: 3.2, down: 1, wet: .5, deep: .45 });
-chord(MSG + .15, FOCUS - MSG - .1, [['contrebasse', 'As1', 0, -1], ['violoncelle', 'F3', -.4, -1], ['violoncelle', 'Cs3', .4], ['cor', 'Gs3', .2, -8]], -22, swell(0, 1.0, 3.0, 3.6));
+chord(MSG + .15, FOCUS - MSG - .1, [['contrebasse', 'As1', 0, -1], ['violoncelle', 'F3', -.4, -1], ['violoncelle', 'Cs3', .4], ['cor', 'Gs3', .2, -8]], -22, swell(0, 1.0, 2.7, 3.2));
 note('piano', 'As1', MSG + .02, { db: -17, len: 3.6, down: 1.2, wet: .5, deep: .3 }); note('piano', 'F4', MSG + 1.8, { db: -15, len: 2.4, down: 1, wet: .5, deep: .4, high: 4200 }); note('piano', 'Gs4', MSG + 2.4, { db: -16, len: 2, down: .9, wet: .5, deep: .4, high: 4200, pan: .2 });
 // 8. Le silence. La salle se vide ; il ne reste qu'un cœur.
 impact(FOCUS, -8, { tune: .96, boom: -2, bright: -6, piano: true }); play('passage', FOCUS - .3, { rate: .8, db: -16, high: 2000, wet: .4 });
 for (const [d, k] of [[1.75, 0], [2.85, -1]]) { play('caisse_douce', FOCUS + d, { rate: .82, db: -13 + k, high: 280, wet: .06 }); play('caisse_douce', FOCUS + d + .23, { rate: .90, db: -18 + k, high: 280, wet: .06 }); }
-// 9. Le film se rembobine : le choc, à l'envers.
-const back = T.rise - T.back;
-play('boom', T.rise, { back: true, from: BOOM - tape('boom').head, len: back + .1, db: -8, high: 5000, up: .004, down: .05, wet: .15 }); play('embruns', T.rise, { back: true, rate: 1.25, len: back, db: -17, up: .004, wet: .2, low: 400, high: 12000, width: 1.4 });
-play('splash', T.rise, { back: true, rate: .8, len: back, db: -14, up: .003, wet: .2, high: 11000 }); drip(1, T.rise, .5, -8, 0, { back: true, len: .25 }); drip(3, T.rise + .02, .7, -10, .1);
-play('souffle', T.rise + .72, { back: true, rate: 1.25, from: 1.3, len: .85, db: -7, high: 2600, up: .01, wet: .1 }); play('embruns', T.rise + .70, { back: true, rate: 1.5, len: .68, db: -17, up: .01, low: 700, high: 9000, wet: .15 });
-// 10. L'ordinateur entier : l'orchestre arrive.
-impact(T.wide, -5, { tune: 1.06, boom: -2, bright: -2, brass: [['tuba', 'Cs2', 0], ['trombone', 'Gs2', -.35], ['contrebasse', 'Cs2', .3]] });
-play('passage', T.wide + .02, { rate: .9, db: -17, high: 3000, wet: .4 }); play('eclat', T.wide + .27, { rate: .8, db: -20, wet: .6, deep: .5, pan: -.4 });
-const rise = T.sign - T.wide - .10, grow = x => .12 + .88 * smooth(x, .4, rise) ** 1.6;
-[['contrebasse', 'Fs1', 0], ['tuba', 'Fs2', 0, -5], ['violoncelle', 'Cs3', -.45], ['violoncelle', 'F3', .45], ['violoncelle', 'As3', -.2, -2], ['cor', 'As3', .3, -5], ['cor', 'Cs4', -.3, -6]].forEach(([i, n, p, k = 0]) => note(i, n, T.wide + .05, { len: rise, db: -15 + k, pan: p, shape: grow, up: .2, down: .05, wet: .4, deep: .1, high: x => 900 + 3600 * smooth(x, 0, rise) ** 2 }));
-play('roulement', T.wide + 1.0, { rate: .42, len: rise - 1.0, db: -15, shape: x => smooth(x, 0, rise - 1) ** 2, down: .04, wet: .35, high: 1800 }); suck(T.sign - .06, 2.0, 0);
-// 11. Le nom.
+// 9. L'ordinateur entier. Une dernière goutte tombe, et tout l'orchestre part de là.
+impact(T.wide, -13, { tune: 1.06, boom: -4, bright: -8, piano: false }); play('passage', T.wide + .05, { rate: 1.5, len: T.drop - T.wide - .08, db: -13, high: 3200, up: .2, down: .03, wet: .3 });
+impact(T.drop, -4, { tune: 1.06, boom: -2, bright: -1, brass: [['tuba', 'Cs2', 0], ['trombone', 'Gs2', -.35], ['contrebasse', 'Cs2', .3]] }); drip(2, T.drop, .52, -7, .1, { to: hits }); drip(3, T.drop + .015, .42, -9, -.2, { to: hits });
+play('embruns', T.drop + .02, { rate: 1.6, len: 2, db: -19, high: 9000, low: 600, up: .01, down: 1, wet: .35, width: 1.4 }); unfold(T.drop + .52, -6);
+const rise = T.sign - T.drop - .10, grow = x => .12 + .88 * smooth(x, .4, rise) ** 1.6;
+[['contrebasse', 'Fs1', 0], ['tuba', 'Fs2', 0, -5], ['violoncelle', 'Cs3', -.45], ['violoncelle', 'F3', .45], ['violoncelle', 'As3', -.2, -2], ['cor', 'As3', .3, -5], ['cor', 'Cs4', -.3, -6]].forEach(([i, n, p, k = 0]) => note(i, n, T.drop + .05, { len: rise, db: -15 + k, pan: p, shape: grow, up: .2, down: .05, wet: .4, deep: .1, high: x => 900 + 3600 * smooth(x, 0, rise) ** 2 }));
+play('roulement', T.drop + 1.0, { rate: .42, len: rise - 1.0, db: -15, shape: x => smooth(x, 0, rise - 1) ** 2, down: .04, wet: .35, high: 1800 }); suck(T.sign - .06, 2.0, 0);
+// 10. Le nom.
 const FINAL = [['tuba', 'Cs2', 0], ['contrebasse', 'Cs2', .1], ['trombone', 'Gs2', -.35], ['trombone', 'F3', .35, -4], ['cor', 'F3', -.5, -2], ['cor', 'C4', .5, -5]];
 impact(T.sign, 0, { tune: .94, bright: 1, brass: FINAL }); unfold(T.sign, -3);
-chord(T.sign + .02, 7.6, [['contrebasse', 'Cs2', 0], ['violoncelle', 'Gs2', -.45], ['violoncelle', 'F3', .45], ['violoncelle', 'C4', -.15, -4], ['cor', 'Gs3', .25, -6]], -17, x => (.55 + .45 * Math.exp(-x * .6)) * (1 - smooth(x, 3.6, 7.4)));
-play('verre', T.sign + .8, { rate: .4715, len: 5.4, db: -28, up: 1.5, down: 2, wet: .7, deep: .6, high: 3500, pan: x => mix(-.6, .6, x / 5) });
+chord(T.sign + .02, 7.3, [['contrebasse', 'Cs2', 0], ['violoncelle', 'Gs2', -.45], ['violoncelle', 'F3', .45], ['violoncelle', 'C4', -.15, -4], ['cor', 'Gs3', .25, -6]], -17, x => (.55 + .45 * Math.exp(-x * .6)) * (1 - smooth(x, 3.5, 7.1)));
+play('verre', T.sign + .8, { rate: .4715, len: 5.2, db: -28, up: 1.5, down: 2, wet: .7, deep: .6, high: 3500, pan: x => mix(-.6, .6, x / 5) });
 for (const [d, n, db, p] of [[1.55, 'F4', -12, -.2], [2.05, 'Gs4', -13, 0], [2.55, 'C5', -11, .15], [3.45, 'F5', -10, .25]]) note('piano', n, T.sign + d, { db, pan: p, len: 5, down: 2, wet: .5, deep: .5, high: 5200 });
 note('piano', 'Cs2', T.sign + 3.45, { db: -20, len: 4.5, down: 2, wet: .5, deep: .4 });
 drip(2, LENGTH - .72, .80, -12, .1);   // Une dernière goutte, sur le noir.
@@ -150,9 +147,9 @@ const near = hall(room, 1, 140, 6500, .9), wide = hall(far, .5, 160, 4200, 1.0);
 
 // ───────────── Le mixage ─────────────
 // Les vrais silences : la salle elle-même s'éteint juste avant les coups, et pendant « Le silence ».
-const CUTS = [[T.splash - .42, .22, T.splash], [OPEN - .03, .02, OPEN], [FOCUS + .75, .95, T.back], [T.wide - .32, .10, T.wide], [T.sign - .06, .03, T.sign]];
-const gate = t => { let g = 1; for (const [a, d, b] of CUTS) if (t > a && t < b) g = Math.min(g, 1 - smooth(t, a, a + d) * (a > FOCUS && b === T.back ? .985 : 1)); return g * (1 - smooth(t, LENGTH - .25, LENGTH)); };
-const pulse = t => t > T.silence && t < T.back;   // Le cœur, lui, reste.
+const CUTS = [[T.splash - .42, .22, T.splash], [FOCUS + .75, .95, T.wide], [T.drop - .07, .05, T.drop], [T.sign - .06, .03, T.sign]];
+const gate = t => { let g = 1; for (const [a, d, b] of CUTS) if (t > a && t < b) g = Math.min(g, 1 - smooth(t, a, a + d) * (b === T.wide ? .985 : 1)); return g * (1 - smooth(t, LENGTH - .25, LENGTH)); };
+const pulse = t => t > T.silence && t < T.wide;   // Le cœur, lui, reste.
 for (const b of [...hits, ...bed, ...near, ...wide]) if (!b.every(Number.isFinite)) throw new Error('mixage invalide');
 const L = new Float32Array(N), R = new Float32Array(N); let env = 0;
 for (let i = 0; i < N; i++) {

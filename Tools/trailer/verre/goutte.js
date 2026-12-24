@@ -1,109 +1,109 @@
-// La goutte, en trois dimensions : un rayon par pixel, qui traverse le verre, s'y courbe et en ressort.
-// Trois plans : elle pend sous l'encoche, elle tombe vers la surface, elle la frappe.
+// La goutte, posée dans la scène du Mac : un rayon par pixel, qui traverse le verre, s'y courbe, et retombe sur l'écran.
+// Elle pend au-dessus de l'encoche, tombe à la verticale, frappe l'écran ; sa couronne se couche sur le contour de la barre.
+// Repère de l'écran : x à droite, y qui en sort, z vers le bas ; l'origine est le point d'impact, l'unité vaut U points.
 const GOUTTE = `#version 300 es
 precision highp float;
 out vec4 o;
-uniform vec2 R, jit; uniform vec3 C, X, Y, Z; uniform float F, T, mode, s, focus, lens, glow, turn, drift, ior;
-uniform vec4 hang, ball;
+uniform sampler2D A, M;   // Le Mac tel que la caméra le voit ; son écran, vu de face.
+uniform vec2 R, jit, tilt; uniform vec3 C, X, Y, Z, O, lo, hi; uniform float F, T, U, spot, s, high, focus, lens, turn, ior;
+uniform vec4 foot, ball, hang, drops[13]; uniform float calm, haze; uniform vec3 glow;
 float sat(float x) { return clamp(x, 0.0, 1.0); }
-float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
+float rbox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r; }
+vec3 toWorld(vec3 p) { return vec3(p.x, p.y * tilt.x - p.z * tilt.y, p.y * tilt.y + p.z * tilt.x); }
+vec3 toLocal(vec3 w) { return vec3(w.x, w.y * tilt.x + w.z * tilt.y, w.z * tilt.x - w.y * tilt.y); }
 
 // ───── Les formes ─────
-float slab(vec3 p) { vec3 q = abs(p - vec3(0.0, 4.75, 0.0)) - vec3(5.0, 1.75, 1.75) + 0.5; return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - 0.5; }
 float egg(vec3 p, float r, float e) { vec3 a = vec3(r / sqrt(e), r * e, r / sqrt(e)); float k = length(p / a); return (k - 1.0) * min(a.x, a.y) * (0.6 + 0.4 * min(k, 1.0)); }
-float crownRadius(float t) { return 0.62 + 1.62 * pow(max(t, 0.0), 0.52); }
-float crownHeight(float t) { return 4.9 * t * exp(-t * 1.02); }
-float sea(vec3 p) {
-    float r = length(p.xz), h = 0.012 * sin(p.x * 1.7 + T * 1.3) * sin(p.z * 1.3 - T);
-    if (s < 0.0) return p.y - h;
-    float Rk = crownRadius(s), Hk = crownHeight(s);
-    h -= 0.85 * sat(s * 7.0) * exp(-s * 0.8) * smoothstep(Rk, Rk * 0.25, r);
-    float out_ = max(r - Rk, 0.0); h += 0.13 * sat(s * 5.0) * exp(-s * 0.35) * sin(out_ * 5.2 - s * 5.5) * exp(-out_ * 0.42) * smoothstep(0.0, 0.5, out_);
-    float d = p.y - h;
-    if (r > Rk + 3.2 || p.y > Hk * 1.9 + 1.2) return d * 0.8;
-    // La couronne : une nappe évasée, un bourrelet, des pointes, et les gouttelettes qui s'en détachent.
-    float a = atan(p.z, p.x), n = 13.0, w = a * n + 1.1 * sin(a * 2.0 + 1.0) + 0.7 * sin(a * 5.0), base = 0.5 + 0.5 * cos(w), tip = pow(base, 2.2);
-    float H = Hk * (0.60 + 0.44 * tip) * (1.0 + 0.10 * sin(a * 3.0 + 0.5)), y = clamp(p.y, -0.3, H), up = max(y, 0.0) / max(Hk, 0.05), at = Rk + 0.46 * Hk * pow(up, 1.7), th = mix(0.17, 0.045, sat(up * 1.3)) * exp(-s * 0.25);
-    // Entre deux pointes le bord est en pente : la distance verticale se corrige d'autant.
-    float inc = Hk * 0.48 * pow(base, 1.2) * sin(w) * n / max(r, 0.4), fix = inversesqrt(1.0 + inc * inc);
-    float c = length(vec2(r - at, (p.y - y) * fix)) - th;
-    c = smin(c, length(vec2(r - at, (p.y - H) * fix)) - (0.055 + 0.085 * tip) * sat(s * 6.0), 0.16);
-    float sec = 6.2832 / n, id = floor(a / sec + 0.5);
-    for (float j = -1.0; j < 1.5; j++) { float k = mod(id + j, n), ds = s - 0.16 - 0.34 * hash(k + 3.0); if (ds <= 0.0) continue; float an = (id + j) * sec + 0.34 * (hash(k) - 0.5), rr = crownRadius(s) + 0.50 * Hk + (0.35 + 0.55 * hash(k + 7.0)) * ds, yy = crownHeight(0.16 + 0.34 * hash(k + 3.0)) * 1.0 + (2.3 + 1.1 * hash(k + 5.0)) * ds - 1.25 * ds * ds, rad = 0.055 + 0.085 * hash(k + 9.0); c = smin(c, length(p - vec3(cos(an) * rr, yy, sin(an) * rr)) - rad, 0.14); }
-    return smin(d, c, 0.42) * 0.55;
+float edge() { return -(spot + 22.0) / U; }   // Le haut du capot : au-delà, il n'y a plus d'écran.
+// La pellicule de liquide sur l'écran, et la couronne qui s'élève du contour foot (demi-largeur, demi-hauteur, arrondi, présence).
+float sheet(vec3 p) {
+    float sd = rbox(p.xz, foot.xy, foot.z), out_ = max(sd, 0.0), in_ = max(-sd, 0.0), front = s * 7.0;
+    float h = calm * 0.12 * sin(out_ * 5.0 - s * 9.0) * exp(-out_ * 0.55) * smoothstep(0.0, 0.5, out_) * smoothstep(front, front - 1.4, out_) * (1.0 - smoothstep(2.6, 4.0, out_));
+    h += calm * 0.035 * sin(p.x * 3.1 + s * 9.0) * sin(p.z * 3.7 - s * 7.0) * smoothstep(0.1, 0.7, in_);
+    float d = max(p.y - h, edge() - p.z), v = foot.w;
+    if (v < 0.01 || sd > 3.4 || p.y > high * 1.9 + 3.0) return d * 0.8;
+    // a : le chemin parcouru le long du contour, ramené à un tour. Les pointes restent régulières quand le cercle devient barre.
+    vec2 b = p.xz / foot.xy; float m = max(max(abs(b.x), abs(b.y)), 0.02); b = abs(b) / m; float a = 1.5708 * (b.x > b.y ? foot.y * b.y : foot.y + foot.x * (1.0 - b.x)) / (foot.x + foot.y); if (p.x < 0.0) a = 3.14159 - a; if (p.z < 0.0) a = -a;
+    float n = 13.0, w = a * n + 1.1 * sin(a * 2.0 + 1.0) + 0.7 * sin(a * 5.0), base = 0.5 + 0.5 * cos(w), tip = pow(base, 2.2);
+    // La goutte tombe à la verticale sur un écran penché : la couronne monte plus haut vers le bas de l'écran.
+    float H = high * (0.60 + 0.44 * tip) * (1.0 + 0.10 * sin(a * 3.0 + 0.5) + 0.16 * sin(a)), y = clamp(p.y, -0.3, H), up = max(y, 0.0) / max(high, 0.05), at = 0.46 * high * pow(up, 1.7), th = mix(0.16, 0.045, sat(up * 1.3)) * v;
+    float inc = high * 0.48 * pow(base, 1.2) * sin(w) * n * 1.9 / ((foot.x + foot.y) * max(m, 0.35)), fix = inversesqrt(1.0 + inc * inc);
+    float c = length(vec2(sd - at, (p.y - y) * fix)) - th;
+    c = smin(c, length(vec2(sd - at, (p.y - H) * fix)) - (0.05 + 0.085 * tip) * sat(s * 6.0) * v, 0.16);
+    for (int i = 0; i < 13; i++) if (drops[i].w > 0.004) c = smin(c, length(p - drops[i].xyz) - drops[i].w, 0.12);
+    return smin(d, c, 0.40 * v + 0.002) * 0.55;
 }
-float glassAt(vec3 p) {
-    float d = 1e3;
-    if (hang.y > 0.01) { vec3 q = p - vec3(0.0, hang.x, 0.0); d = smin(egg(q, hang.y, hang.w), egg(p - vec3(0.0, 3.02, 0.0), 1.0, 0.24) - 0.02, hang.z); }
-    if (ball.y > 0.01) d = min(d, egg(p - vec3(0.0, ball.x, 0.0), ball.y, ball.z));
+float liquid(vec3 p) {
+    float d = 1e3; vec3 w = toWorld(p);
+    if (ball.w > 0.5) d = egg(w - vec3(0.0, ball.x, 0.0), ball.y, ball.z);
+    if (hang.z > 0.01) d = smin(d, egg(w - vec3(0.0, hang.x, 0.0), 1.0, 0.24) - 0.02, hang.y);
+    d *= 0.9;
+    if (foot.w > 0.001) d = min(d, sheet(p));
     return d;
 }
-vec3 glassN(vec3 p) { vec2 e = vec2(0.0015, -0.0015); return normalize(e.xyy * glassAt(p + e.xyy) + e.yyx * glassAt(p + e.yyx) + e.yxy * glassAt(p + e.yxy) + e.xxx * glassAt(p + e.xxx)); }
-vec3 seaN(vec3 p) { vec2 e = vec2(1.0, -1.0) * mix(0.005, 0.020, smoothstep(0.1, 0.5, p.y)); return normalize(e.xyy * sea(p + e.xyy) + e.yyx * sea(p + e.yyx) + e.yxy * sea(p + e.yxy) + e.xxx * sea(p + e.xxx)); }
-vec3 slabN(vec3 p) { vec2 e = vec2(0.002, -0.002); return normalize(e.xyy * slab(p + e.xyy) + e.yyx * slab(p + e.yyx) + e.yxy * slab(p + e.yxy) + e.xxx * slab(p + e.xxx)); }
+vec3 slope(vec3 p) { vec2 e = vec2(1.0, -1.0) * (foot.w > 0.001 ? mix(0.006, 0.018, smoothstep(0.1, 0.5, p.y)) : 0.0015); return normalize(e.xyy * liquid(p + e.xyy) + e.yyx * liquid(p + e.yyx) + e.yxy * liquid(p + e.yxy) + e.xxx * liquid(p + e.xxx)); }
 
-// ───── La lumière ───── Un studio noir, trois boîtes à lumière, et loin derrière, les plis du fond d'écran.
+// ───── La lumière ───── Le noir, quatre boîtes à lumière, et l'écran du Mac.
 float window(vec3 d, vec3 n, vec3 up, vec2 size, float soft_) { float k = dot(d, n); if (k < 0.02) return 0.0; vec3 u = normalize(cross(up, n)), v = cross(n, u); vec2 q = abs(vec2(dot(d, u), dot(d, v)) / k) - size; float e = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0); return smoothstep(soft_, -soft_, e); }
-vec3 folds(vec2 p) {
-    float t = T * 0.10; vec2 u = mat2(0.82, -0.57, 0.57, 0.82) * p * 0.19;
-    u.x += 0.30 * sin(u.y * 1.7 + t * 1.9 + 0.6) + 0.10 * sin(u.y * 4.1 - t * 2.3 + 1.0); u.y += 0.26 * sin(u.x * 1.9 - t * 1.6);
-    float f = u.x * 1.55 + 0.42 * sin(u.y * 1.8 + t) + 0.1, a = fract(f), k = smoothstep(0.0, 0.80, a) * smoothstep(1.0, 0.86, a), b = fract(f * 0.73 + 0.31), k2 = smoothstep(0.0, 0.86, b) * smoothstep(1.0, 0.88, b);
-    return vec3(0.006, 0.011, 0.026) + vec3(0.060, 0.120, 0.300) * k * k + vec3(0.16, 0.30, 0.62) * pow(k, 5.0) + vec3(0.42, 0.20, 0.52) * 0.55 * pow(k2, 6.0);
-}
-vec3 back(vec3 d) { vec2 q = d.xy / max(0.35, abs(d.z)) + vec2(drift, 0.0); float g = exp(-dot(d.xy * vec2(1.5, 2.2), d.xy * vec2(1.5, 2.2)) * 1.5); return folds(q * 4.1 + vec2(1.2, 0.4)) * (0.05 + 0.85 * g) * glow * step(d.z, 0.4) + vec3(0.003, 0.005, 0.011); }
-vec3 env(vec3 d) {
-    float c = cos(turn), t = sin(turn); d.xz = mat2(c, t, -t, c) * d.xz;
-    vec3 l = back(d);
-    l += vec3(0.95, 1.0, 1.10) * 7.0 * window(d, normalize(vec3(-0.86, 0.34, 0.22)), vec3(0, 1, 0), vec2(0.16, 0.95), 0.05);
-    l += vec3(0.38, 0.62, 1.25) * 4.2 * window(d, normalize(vec3(0.80, 0.18, -0.42)), vec3(0, 1, 0), vec2(0.10, 1.25), 0.06);
-    l += vec3(1.25, 0.62, 0.48) * 2.4 * window(d, normalize(vec3(0.62, -0.10, 0.60)), vec3(0, 1, 0), vec2(0.05, 0.60), 0.05);
-    l += vec3(0.75, 0.85, 1.0) * 1.7 * window(d, normalize(vec3(0.05, 1.0, -0.35)), vec3(0, 0, 1), vec2(0.85, 0.22), 0.12);
-    return l;
+vec3 env(vec3 l) {
+    vec3 d = toWorld(l); float c = cos(turn), t = sin(turn); d.xz = mat2(c, t, -t, c) * d.xz;
+    vec3 e = vec3(0.004, 0.007, 0.016) + vec3(0.040, 0.085, 0.215) * haze * exp(-dot(d.xy * vec2(0.9, 1.5), d.xy * vec2(0.9, 1.5)) * 1.1) * smoothstep(0.3, -0.3, d.z);
+    e += glow * smoothstep(0.05, -0.75, d.y) * haze;   // L'écran, en bas, éclaire tout ce qui le survole.
+    e += vec3(0.95, 1.0, 1.10) * 7.0 * window(d, normalize(vec3(-0.86, 0.34, 0.22)), vec3(0, 1, 0), vec2(0.16, 0.95), 0.05);
+    e += vec3(0.38, 0.62, 1.25) * 4.2 * window(d, normalize(vec3(0.80, 0.18, -0.42)), vec3(0, 1, 0), vec2(0.10, 1.25), 0.06);
+    e += vec3(1.25, 0.62, 0.48) * 2.4 * window(d, normalize(vec3(0.62, -0.10, 0.60)), vec3(0, 1, 0), vec2(0.05, 0.60), 0.05);
+    e += vec3(0.75, 0.85, 1.0) * 1.7 * window(d, normalize(vec3(0.05, 1.0, -0.35)), vec3(0, 0, 1), vec2(0.85, 0.22), 0.12);
+    return e;
 }
 float fres(float c, float f0) { return f0 + (1.0 - f0) * pow(1.0 - sat(c), 5.0); }
-// Ce que voit un rayon sorti du verre : la dalle noire si elle le coupe, sinon le studio ou la surface.
-vec3 beyond(vec3 p, vec3 d) {
-    if (mode < 0.5 && d.y > 0.02) { vec3 h = p + d * ((3.0 - p.y) / d.y); if (abs(h.x) < 5.0 && abs(h.z) < 1.75 && h.y >= p.y) return env(reflect(d, vec3(0, -1, 0))) * 0.04; }
-    if (mode > 0.5 && d.y < -0.02) { vec3 h = p + d * (-p.y / d.y); vec3 n = vec3(0, 1, 0); return mix(folds(h.xz * 0.72) * glow * exp(-dot(h.xz, h.xz) * 0.022), env(reflect(d, n)), fres(-d.y, 0.03)); }
-    return env(d);
-}
-vec3 throughGlass(vec3 p, vec3 d, vec3 n, bool full) {
-    float f = fres(dot(-d, n), 0.04); vec3 c = beyond(p + n * 0.01, reflect(d, n)) * f, di = refract(d, n, 1.0 / 1.45), q = p - n * 0.02; float t = 0.02;
-    for (int i = 0; i < (full ? 44 : 20); i++) { float e = -glassAt(q + di * t); if (e < 0.002 || t > 6.0) break; t += max(e, 0.006); }
-    q += di * t; vec3 m = -glassN(q), r = refract(di, m, 1.46 + ior), body = exp(-t * vec3(0.16, 0.07, 0.025));
-    if (dot(r, r) < 0.01) return c + (1.0 - f) * body * env(reflect(di, m)) * 0.85;
+bool onLid(vec2 q) { return abs(q.x) * U < 757.0 && q.y > edge() && q.y * U + spot < 996.0; }
+vec3 screenAt(vec2 q) { return texture(M, vec2(q.x * U / 1600.0 + 0.5, 1.0 - (q.y * U + spot + 60.0) / 1060.0)).rgb; }
+vec3 beyond(vec3 p, vec3 d) { if (d.y < -0.01) { vec2 q = p.xz - d.xz * max(p.y, 0.0) / d.y; if (onLid(q)) return screenAt(q) * 1.15 + env(reflect(d, vec3(0, 1, 0))) * 0.05; } return env(d); }
+// Un rayon entre dans le verre, le traverse, en ressort ou touche l'écran.
+vec3 through(vec3 p, vec3 d, vec3 n, int steps) {
+    float f = fres(dot(-d, n), 0.04); vec3 c = beyond(p + n * 0.01, reflect(d, n)) * f, di = refract(d, n, 1.0 / 1.45), q = p - n * 0.02; float t = 0.02; bool down = false;
+    for (int i = 0; i < steps; i++) { vec3 a = q + di * t; if (foot.w > 0.001 && a.y < 0.0 && a.z > edge()) { down = true; break; } float e = -liquid(a); if (e < 0.002 || t > 7.0) break; t += max(e, 0.006); }
+    q += di * t; vec3 body = exp(-t * vec3(0.16, 0.07, 0.025));
+    if (down) return c + (1.0 - f) * body * screenAt(q.xz);
+    vec3 m = -slope(q), r = refract(di, m, 1.46 + ior); if (dot(r, r) < 0.01) return c + (1.0 - f) * body * env(reflect(di, m)) * 0.85;
     vec3 a = refract(di, m, 1.434 + ior), b = refract(di, m, 1.486 + ior); if (dot(b, b) < 0.01) b = r;
-    vec3 g = full ? vec3(beyond(q, a).r, beyond(q, r).g, beyond(q, b).b) : beyond(q, r);
-    return c + (1.0 - f) * body * g;
+    return c + (1.0 - f) * body * vec3(beyond(q, a).r, beyond(q, r).g, beyond(q, b).b);
 }
+// La goutte dans le reflet de l'écran : elle vient à la rencontre d'elle-même.
+vec3 mirror(vec3 p, vec3 r) {
+    if (ball.w < 0.5) return vec3(0);
+    vec3 b = toLocal(vec3(0.0, ball.x, 0.0)), k = b - p; float along = dot(k, r); if (along < 0.0 || dot(k, k) - along * along > ball.y * ball.y * 1.8) return vec3(0);
+    float t = max(along - ball.y * 1.5, 0.02); for (int i = 0; i < 40; i++) { vec3 q = p + r * t; float e = liquid(q); if (e < 0.004) return through(q, r, slope(q), 24); t += e; if (t > along + 3.0) break; }
+    return vec3(0);
+}
+vec2 seen(vec3 l) { vec3 w = O + toWorld(l) * U - C; float z = max(dot(w, Z), 1.0); return vec2(dot(w, X), dot(w, Y)) * F / z / R + 0.5 - jit / R; }
 
 void main() {
-    vec2 px = gl_FragCoord.xy - R * 0.5 + jit; vec3 d = normalize(Z * F + X * px.x + Y * px.y), c = back(d); float t = 0.0, far = 40.0; int hit = 0;
-    float top = mode < 0.5 ? 1e3 : max(ball.y > 0.01 ? ball.x + ball.y * 1.4 : 0.1, s > 0.0 ? crownHeight(min(s, 1.0)) * 1.25 + 1.5 : 0.1);
-    if (mode > 0.5) { if (C.y > top) { if (d.y > -0.001) far = 0.0; else t = (C.y - top) / -d.y; } else if (d.y > 0.001) far = min(far, (top - C.y) / d.y); }
-    else if (d.y < 0.0 && C.y < hang.x - hang.y * 1.4 && C.y < ball.x - ball.y * 1.4) far = 0.0;
-    for (int i = 0; i < 170; i++) {
-        if (t > far) break;
-        vec3 p = C + d * t; float g = glassAt(p) * 0.9, b = mode < 0.5 ? slab(p) : 1e3, w = mode > 0.5 ? sea(p) : 1e3, m = min(g, min(b, w));
-        if (m < 0.0008 * (1.0 + t * 0.4)) { hit = m == g ? 1 : m == b ? 2 : 3; break; }
-        t += m;
+    vec2 px = gl_FragCoord.xy - R * 0.5 + jit; vec3 d = toLocal(normalize(Z * F + X * px.x + Y * px.y)), c = toLocal(C - O) / U, up = vec3(0, 1, 0);
+    vec4 base = texture(A, gl_FragCoord.xy / R); vec3 col = base.rgb; float blur = base.a;
+    // Le point de l'écran derrière ce pixel.
+    float tf = d.y < -0.001 ? -c.y / d.y : -1.0; vec3 p0 = c + d * tf; bool lid = tf > 0.0 && onLid(p0.xz);
+    // Ce que la goutte fait à l'écran avant de le toucher : son ombre, la lumière qu'elle concentre, son reflet.
+    if (lid && ball.w > 0.5) {
+        float gap = max(ball.x - ball.y, 0.0), r2 = dot(p0.xz, p0.xz), near = exp(-gap * 0.42);
+        col *= 1.0 - 0.62 * near * exp(-r2 / (0.9 + 0.35 * gap)); col += vec3(0.55, 0.75, 1.15) * 0.9 * near * near * exp(-r2 * 9.0 / (0.6 + gap)) + vec3(0.30, 0.45, 0.80) * 0.16 * near * exp(-abs(sqrt(r2) - 0.9 - 0.22 * gap) * 5.0);
+        col += mirror(p0 + up * 0.002, reflect(d, up)) * (fres(-d.y, 0.05) + 0.015);
     }
-    vec3 p = C + d * t;
-    if (hit == 1) c = throughGlass(p, d, glassN(p), true);
-    else if (hit == 2) { vec3 n = slabN(p), r = reflect(d, n); c = env(r) * fres(dot(-d, n), 0.035) * 0.8 + vec3(0.002);
-        // La lumière que la goutte concentre sur la dalle.
-        if (hang.y > 0.01) c += vec3(0.30, 0.45, 0.80) * 0.05 * exp(-dot(p.xz, p.xz) * 0.35) * hang.y * glow; }
-    else if (hit == 3) {
-        vec3 n = seaN(p), r = reflect(d, n); float f = fres(dot(-d, n), 0.035); vec3 mir = env(r);
-        if (ball.y > 0.01) { float u = 0.05; for (int i = 0; i < 48; i++) { float e = glassAt(p + r * u); if (e < 0.004) { vec3 q = p + r * u; mir = throughGlass(q, r, glassN(q), false); break; } u += e; if (u > 14.0) break; } }
-        // Sous la surface, l'écran : ses plis, déformés par les vagues.
-        vec3 w = refract(d, n, 1.0 / 1.34); vec2 at = p.xz + w.xz / max(0.25, -w.y) * (1.1 + p.y);
-        vec3 deep = folds(at * 0.72 + vec2(0.4, 0.9)) * glow * (0.10 + 0.95 * exp(-dot(at, at) * 0.030)); float thin = sat(p.y * 0.9);
-        deep = mix(deep, env(refract(d, n, 1.0 / 1.25)) * 0.55 + deep * 0.3, thin);       // La couronne, elle, est translucide.
-        if (ball.y > 0.01) deep *= 1.0 - 0.55 * exp(-dot(p.xz, p.xz) * 1.1) * exp(-ball.x * 0.35);
-        c = mix(deep, mir, f) + vec3(0.8, 0.9, 1.0) * 0.10 * thin * f;
-        c = mix(c, back(d) * 0.8, smoothstep(12.0, 34.0, t));
+    vec3 a = (lo - c) / d, b = (hi - c) / d, mn = min(a, b), mx = max(a, b); float t = max(max(mn.x, mn.y), max(mn.z, 0.0)), far = min(mx.x, min(mx.y, mx.z)); bool hit = false;
+    if (t < far) for (int i = 0; i < 150; i++) { float e = liquid(c + d * t); if (e < 0.0007 * (1.0 + t * 0.12)) { hit = true; break; } t += e; if (t > far) break; }
+    if (hit) {
+        vec3 p = c + d * t, n = slope(p); float solid = foot.w > 0.001 && ball.w < 0.5 ? smoothstep(0.03, 0.22, p.y) : foot.w > 0.001 ? smoothstep(0.03, 0.10, p.y) : 1.0;
+        vec3 glass = vec3(0), film = col;
+        if (solid > 0.0) glass = through(p, d, n, 40);
+        if (solid < 1.0) {
+            vec3 w = refract(d, n, 1.0 / 1.34), wf = refract(d, up, 1.0 / 1.34); vec2 q = p0.xz + (w.xz / max(0.2, -w.y) - wf.xz / max(0.2, -wf.y)) * 0.75, uv = seen(vec3(q.x, 0.0, q.y));
+            film = all(greaterThan(uv, vec2(0.002))) && all(lessThan(uv, vec2(0.998))) ? texture(A, uv).rgb : screenAt(q);
+            float k = smoothstep(0.0, 0.20, length(n.xz)); film += k * fres(dot(-d, n), 0.045) * env(reflect(d, n)) * 1.3;
+        }
+        film = mix(col, film, smoothstep(0.03, 0.30, p.z - edge()));
+        if (ball.w < 0.5) solid *= smoothstep(0.0, 0.45, foot.w);   // À la fin, elle se fond dans la barre.
+        col = mix(film, glass, solid); blur = mix(blur, clamp(t * U / focus - 1.0, -1.0, 1.0) * lens, solid);
     }
-    o = vec4(min(c, vec3(7.0)), clamp((hit == 0 ? 40.0 : t) / focus - 1.0, -1.0, 1.0) * lens);
+    o = vec4(min(col, vec3(7.0)), blur);
 }`;
