@@ -36,7 +36,7 @@ const SHOTS = [
   [CUT.message, curve([[16.1, [-34, 66, 5.0, .46, .09, .022]], [16.55, [-14, 74, 4.15, .42, .07, .016]], [19.9, [2, 76, 4.05, .27, .04, .008]]])],
   [CUT.focus, curve([[19.9, [30, 66, 4.8, -.44, .07, -.020]], [20.35, [10, 74, 4.15, -.38, .06, -.014]], [23.7, [0, 76, 3.95, -.20, .03, -.006]]])],
   [CUT.wide, curve([[25.9, [470, 600, .50, -.46, .20, -.014]], [29.4, [400, 560, .59, -.20, .12, 0]]])],
-  [CUT.sign, curve([[29.3, [0, 492, 1.72, .0, .02, 0]], [30.0, [-14, 494, 1.42, -.09, .02, -.003]], [38, [8, 492, 1.30, .05, .02, .003]]])]];
+  [CUT.sign, curve([[29.3, [0, 492, 1.72, .0, .02, 0]], [30.0, [-14, 494, 1.42, -.09, .02, -.003]], [38, [6, 492, 1.365, .045, .02, .003]]])]];
 const HITS = [[CUT.music, 1], [CUT.message, .55], [CUT.focus, .45], [CUT.wide, .25], [CUT.sign, .8]];
 const viewAt = t => { const [x, y, s, yaw, pitch, roll] = SHOTS.findLast(s => t >= s[0])[1](t), k = HITS.map(([a, g]) => shake(t, a, 5.5 * g / s)).reduce((a, b) => add(a, b)); return { x: x + k[0], y: y + k[1], s, yaw, pitch, roll: roll + k[2] * .002 }; };
 
@@ -88,7 +88,7 @@ function screenAt(t, target, jit) {
   const v = viewAt(t), c = camera(v, W, H), [w, h, r] = boxTrack.at(t), p = palette(t), wide = v.s < 1, last = t >= CUT.sign, focus = H * 1.9 / v.s;
   world.into(target, { R: [target.w, target.h], jit, C: c.C, X: c.X, Y: c.Y, Z: c.Z, F: c.F * target.w / W, T: t * 1.7 + 8, tilt: c.tilt, 'P[0]': [0, 1, 2, 3, 1, 0, 1].map(i => p.slice(i * 3, i * 3 + 3)), bright: Math.max(0, bright(t)), dusk: last ? .25 : wide ? 0 : .55, wz: wallZoom(t), aura: wide ? 1.5 : 0, sweep: 0,
     box: [w, h, r, 0], glassOn: last ? 0 : 1, tint: tint.at(t), halo: [0, 0, 0, 0], finger: [0, 0, 0, 0], keys: wide ? .9 : 0, deckOn: wide ? 1 : 0, focus, lens: wide ? 2.6 : 1.9,
-    ring: last ? [0, 480, 60 + 620 * (t - CUT.sign), 60 * Math.exp(-(t - CUT.sign) * 1.3)] : ringAt(t), drop: [0, 14, 0, 30], lamp: lamp(t), liquid: liquidAt(t), inkOn: clamp(inkOn.at(t)), bevel: 19, shine: shine(t), signOn: last ? .25 + .75 * ease(t, CUT.sign - .1, CUT.sign + .9) : 0, sign: [0, 480, .66, OPT.weight], signSize: world.sign.size });
+    ring: last ? [0, 480, 330 + 900 * (t - CUT.sign), 46 * Math.exp(-(t - CUT.sign) * 1.3)] : ringAt(t), drop: [0, 14, 0, 30], lamp: lamp(t), liquid: liquidAt(t), inkOn: clamp(inkOn.at(t)), bevel: 19, shine: shine(t), signOn: last ? .25 + .75 * ease(t, CUT.sign - .1, CUT.sign + .9) : 0, sign: [0, 480, .66, OPT.weight], signSize: world.sign.size });
 }
 function seek(t) {
   const plan = planAt(t), cut = Object.values(CUT).findLast(c => t >= c - 1e-6), next = Object.values(CUT).find(c => c > t + 1e-6) ?? DURATION, open = Math.min(SHUTTER, next - t - 1e-3), frame = Math.round(t * FPS); let dev = { blur: 11, streak: .55, bloom: 1 };
