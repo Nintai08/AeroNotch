@@ -1,8 +1,8 @@
 # Le trailer
 
-Deux films partagent ce dossier : le trailer rapide, décrit ici, et un film lent, dans `verre/` (voir plus bas).
+Deux films partagent ce dossier : le trailer rapide, décrit ici, et « La goutte », dans `verre/` (voir plus bas).
 
-67 secondes, 2560 × 1440, 60 images par seconde, 136 battements par minute. Tout est fabriqué par le code de ce dossier : aucune image de stock, aucun son enregistré, aucune musique sous droits.
+67 secondes, 2560 × 1440, 60 images par seconde, 136 battements par minute. Tout est fabriqué par le code de ce dossier : aucune image de stock, aucun son enregistré, aucune musique sous droits. (« La goutte » emploie, elle, de vrais enregistrements.)
 
 ```bash
 ./faire.sh                       # le film complet, dans build/trailer
@@ -23,19 +23,24 @@ node filmer.js /tmp/essai --bouge            # seulement les passages rapides, a
 
 L'interface est **recréée** d'après le code Swift, pas filmée : si l'app change, `ile.js` et `film.js` sont à reprendre. Les morceaux, messages et sessions montrés sont inventés. Le texte est en Inter ; sur un Mac, la vraie app utilise SF Pro. Le film vouvoie le spectateur, y compris dans l'interface, alors que l'app tutoie.
 
-## Le film lent, dans `verre/`
+## « La goutte », dans `verre/`
 
-67 secondes aussi, mais l'inverse : une encoche, une goutte de verre, trois moments seulement (la musique, un message, le silence), puis le nom. Presque pas de musique : cinq notes, et du bruitage.
+38 secondes, 2560 × 1072 (cinémascope), 24 images par seconde. Une goutte se forme sous l'encoche, tombe, frappe l'écran ; l'encoche s'ouvre. Trois moments seulement (la musique, un message, le silence), puis le nom.
 
 ```bash
-verre/faire.sh                                                        # dans build/trailer-verre
-node filmer.js /tmp/vues --page verre/index.html --images 16.5,62.6   # quelques images seulement
+verre/faire.sh                                                                    # dans build/trailer-verre
+node filmer.js /tmp/vues --page verre/index.html --cadre 804 --images 7.7,10.6    # quelques images seulement
 ```
 
 | Fichier | Rôle |
 |---|---|
-| `verre/monde.js` | le verre épais (réfraction, reflets d'une lampe, goutte), les plis du fond, le nom en relief |
-| `verre/film.js` | le scénario, en secondes ; la caméra, la lumière et la lampe suivent des courbes continues |
-| `verre/son.js` | les impacts, le verre frotté ou frappé, l'air, la salle (une convolution) et les silences |
+| `verre/goutte.js` | la goutte, la surface et la couronne, en trois dimensions : un rayon par pixel, réfraction et dispersion comprises |
+| `verre/monde.js` | l'écran : le verre de l'encoche, les plis du fond, le nom en relief |
+| `verre/optique.js` | l'objectif : obturateur, profondeur de champ, halo, traînées anamorphiques, vignettage, grain |
+| `verre/film.js` | le découpage : `CUT` donne l'instant de chaque plan, `PLANS` et `SHOTS` les caméras |
+| `verre/son.js` | la bande-son, montée à partir de vrais enregistrements |
+| `verre/sons.txt`, `verre/SONS.md` | la liste des enregistrements, leurs auteurs, leurs licences, et **la ligne de crédits à joindre au film quand il est publié** |
 
 La goutte et les ondes du fond sont une liberté du film : l'app utilise le Liquid Glass de macOS, elle ne goutte pas.
+
+Une première version, plus lente et au son entièrement calculé, reste dans l'historique Git (`verre/`, avant ce découpage).

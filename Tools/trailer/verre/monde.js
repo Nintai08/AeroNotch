@@ -1,8 +1,8 @@
 // Le même Mac que dans ../monde.js, avec un autre fond (des plis de lumière, pour que le verre ait quelque chose à tordre)
 // et un verre plus épais : une goutte qui pend de l'encoche, un panneau, et le nom de l'app.
 const swap = (src, name, body) => { const a = src.search(new RegExp(`\\n(vec3|vec4|float) ${name}\\(`)), b = src.indexOf('\n}', a); if (a < 0) throw new Error(name); return src.slice(0, a) + '\n' + body.trim() + src.slice(b + 2); };
-// Le fondu au noir se fait ici, avant le grain : un voile posé par la page arrondirait toute l'image d'un demi-niveau.
-let VERRE = FRAG.replace('o = vec4(c + ', 'o = vec4(c * fade + ').replace('uniform float bright,', 'uniform float fade; uniform vec4 ring, drop, sign; uniform vec3 lamp; uniform float liquid, inkOn, bevel, signOn, shine; uniform vec2 signSize; uniform sampler2D signTex;\nuniform float bright,');
+// L'image sort en lumière brute, avec sa distance au plan de netteté : l'objectif (optique.js) fait le reste.
+let VERRE = FRAG.replace('    // Un grain invisible', '    float zz = tl > 0.0 && tl < 1e5 ? tl : focus * 2.0; if (deckOn > 0.5 && td > 0.0 && qd.y > 0.0) zz = td; o = vec4(min(c, vec3(7.0)), clamp(zz / focus - 1.0, -1.0, 1.0) * lens); return;\n    // Un grain invisible').replace('gl_FragCoord.xy - R * 0.5;', 'gl_FragCoord.xy - R * 0.5 + jit;').replace('uniform float bright,', 'uniform vec2 jit; uniform float focus, lens; uniform vec4 ring, drop, sign; uniform vec3 lamp; uniform float liquid, inkOn, bevel, signOn, shine; uniform vec2 signSize; uniform sampler2D signTex;\nuniform float bright,');
 
 VERRE = swap(VERRE, 'wall', `
 vec3 wall(vec2 p) {
@@ -116,4 +116,6 @@ class Verre extends World {
     for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v);
     g.uniform1i(g.getUniformLocation(this.p, 'signTex'), 1); g.activeTexture(g.TEXTURE0);
   }
+  /// Une prise dans une cible, plutôt qu'à l'écran.
+  into(target, u) { const g = this.g; g.useProgram(this.p); g.bindFramebuffer(g.FRAMEBUFFER, target.f); for (const k in u) this.set(k, u[k]); g.viewport(0, 0, target.w, target.h); g.drawArrays(g.TRIANGLES, 0, 3); }
 }

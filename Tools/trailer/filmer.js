@@ -1,11 +1,11 @@
 // Filme la page image par image.
-//   node filmer.js <dossier de sortie> [--taille 1440] [--ips 60] [--de 0] [--a 67] [--images 12.5,20] [--net] [--bouge] [--page verre/index.html]
+//   node filmer.js <dossier de sortie> [--taille 1440] [--cadre 1080 : la hauteur de la page, 804 pour du cinémascope] [--ips 60] [--de 0] [--a 67] [--images 12.5,20] [--net] [--bouge] [--page verre/index.html]
 // Quand la caméra bouge vite, chaque image est la moyenne de plusieurs prises : c'est le flou d'un vrai obturateur (--net s'en passe).
 // --bouge ne refait que les morceaux qui contiennent un mouvement rapide ; --morceaux 0,1,2 ne refait que ceux-là (40 images chacun).
 // Sans --images : écrit image.mp4 (muet) et reperes.json (les instants des bruitages, pour musique.js).
 const { chromium } = require('playwright'), { spawn, execFileSync } = require('child_process'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 const out = process.argv[2], opt = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; };
-const height = +opt('taille', 1440), fps = +opt('ips', 60), from = +opt('de', 0), stills = opt('images', ''), scale = height / 1080, hands = +opt('mains', 4), sharp = process.argv.includes('--net'), OPEN = .55 / fps;
+const height = +opt('taille', 1440), tall = +opt('cadre', 1080), fps = +opt('ips', 60), from = +opt('de', 0), stills = opt('images', ''), scale = height / 1080, hands = +opt('mains', 4), sharp = process.argv.includes('--net'), OPEN = .55 / fps;
 // La moyenne se fait sur la lumière, pas sur les valeurs codées : un point brillant laisse une vraie traînée.
 const LIGHT = Float32Array.from({ length: 256 }, (_, i) => Math.pow(i / 255, 2.2)), CODE = Uint8Array.from({ length: 4096 }, (_, i) => Math.round(255 * Math.pow(i / 4095, 1 / 2.2)));
 function pixels(file) {
@@ -23,11 +23,11 @@ function png(w, h, rgb) {
   const head = Buffer.alloc(13); head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head[8] = 8; head[9] = 2; return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(raw, { level: 1 })), chunk('IEND', Buffer.alloc(0))]);
 }
 async function open(browser) {
-  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: scale });
+  const page = await browser.newPage({ viewport: { width: 1920, height: tall }, deviceScaleFactor: scale });
   page.on('pageerror', e => { console.error('PAGE', e.message); process.exitCode = 1; });
   await page.goto('file://' + path.resolve(__dirname, opt('page', 'index.html'))); const { cues, duration } = await page.evaluate(s => ready(s), scale);
   const cdp = await page.context().newCDPSession(page);
-  const take = async (t, format = 'png') => { await page.evaluate(t => new Promise(r => { seek(t); requestAnimationFrame(() => r()); }), t); return Buffer.from((await cdp.send('Page.captureScreenshot', { format, optimizeForSpeed: true, clip: { x: 0, y: 0, width: 1920, height: 1080, scale }, ...(format === 'jpeg' ? { quality: 92 } : {}) })).data, 'base64'); };
+  const take = async (t, format = 'png') => { await page.evaluate(t => new Promise(r => { seek(t); requestAnimationFrame(() => r()); }), t); return Buffer.from((await cdp.send('Page.captureScreenshot', { format, optimizeForSpeed: true, clip: { x: 0, y: 0, width: 1920, height: tall, scale }, ...(format === 'jpeg' ? { quality: 92 } : {}) })).data, 'base64'); };
   const shot = async t => {
     const [moved, open] = sharp ? [0, 0] : await page.evaluate(([t, o]) => motion(t, o), [t, OPEN]), n = moved < 3 ? 1 : Math.min(36, Math.max(5, Math.ceil(moved / 3)));
     if (n === 1) return take(t);

@@ -1,0 +1,56 @@
+# Les enregistrements du film : nom local, puis adresse. Les auteurs et les licences sont dans SONS.md.
+# Sonic Pi (Freesound), CC0
+boom supersonic-scsynth-samples@0.107.1/samples/misc_cineboom.flac
+porte supersonic-scsynth-samples@0.107.1/samples/perc_door.flac
+choc1 supersonic-scsynth-samples@0.107.1/samples/perc_impact1.flac
+choc2 supersonic-scsynth-samples@0.107.1/samples/perc_impact2.flac
+sub supersonic-scsynth-samples@0.107.1/samples/bd_boom.flac
+caisse supersonic-scsynth-samples@0.107.1/samples/drum_bass_hard.flac
+caisse_douce supersonic-scsynth-samples@0.107.1/samples/drum_bass_soft.flac
+tom supersonic-scsynth-samples@0.107.1/samples/drum_tom_lo_hard.flac
+tom_doux supersonic-scsynth-samples@0.107.1/samples/drum_tom_lo_soft.flac
+roulement supersonic-scsynth-samples@0.107.1/samples/drum_roll.flac
+cymbale supersonic-scsynth-samples@0.107.1/samples/drum_cymbal_hard.flac
+splash supersonic-scsynth-samples@0.107.1/samples/drum_splash_hard.flac
+ride supersonic-scsynth-samples@0.107.1/samples/ride_via.flac
+cloche supersonic-scsynth-samples@0.107.1/samples/perc_bell.flac
+cloche2 supersonic-scsynth-samples@0.107.1/samples/perc_bell2.flac
+verre supersonic-scsynth-samples@0.107.1/samples/ambi_glass_rub.flac
+verre_grave supersonic-scsynth-samples@0.107.1/samples/ambi_glass_hum.flac
+verre_hante supersonic-scsynth-samples@0.107.1/samples/ambi_haunted_hum.flac
+souffle supersonic-scsynth-samples@0.107.1/samples/ambi_dark_woosh.flac
+passage supersonic-scsynth-samples@0.107.1/samples/ambi_swoosh.flac
+embruns supersonic-scsynth-samples@0.107.1/samples/ambi_lunar_land.flac
+vapeur supersonic-scsynth-samples@0.107.1/samples/ambi_sauna.flac
+# ion.sound, MIT
+goutte1 ion-sound@3.0.7/sounds/water_droplet.ogg
+goutte2 ion-sound@3.0.7/sounds/water_droplet_2.ogg
+goutte3 ion-sound@3.0.7/sounds/water_droplet_3.ogg
+eclat ion-sound@3.0.7/sounds/glass.ogg
+plaque ion-sound@3.0.7/sounds/metal_plate_2.ogg
+# Tuna, MIT : l'empreinte d'une salle
+salle tunajs@1.1.3/impulses/impulse_rev.wav
+# Salamander Grand Piano, Alexander Holm, CC BY 3.0
+piano_A0 @audio-samples/piano-velocity16@1.0.5/audio/A0v16.ogg
+piano_C1 @audio-samples/piano-velocity16@1.0.5/audio/C1v16.ogg
+piano_Fs1 @audio-samples/piano-velocity16@1.0.5/audio/F%231v16.ogg
+piano_C2 @audio-samples/piano-velocity16@1.0.5/audio/C2v16.ogg
+piano_C4 @audio-samples/piano-velocity8@1.0.5/audio/C4v8.ogg
+piano_Fs4 @audio-samples/piano-velocity8@1.0.5/audio/F%234v8.ogg
+piano_A4 @audio-samples/piano-velocity8@1.0.5/audio/A4v8.ogg
+piano_C5 @audio-samples/piano-velocity8@1.0.5/audio/C5v8.ogg
+piano_Ds5 @audio-samples/piano-velocity8@1.0.5/audio/D%235v8.ogg
+# tonejs-instruments, CC BY 3.0
+contrebasse_D2 tonejs-instrument-contrabass-mp3@1.1.2/D2.mp3
+contrebasse_C2 tonejs-instrument-contrabass-mp3@1.1.2/C2.mp3
+contrebasse_Gs2 tonejs-instrument-contrabass-mp3@1.1.2/Gs2.mp3
+violoncelle_F3 tonejs-instrument-cello-mp3@1.1.1/F3.mp3
+violoncelle_C3 tonejs-instrument-cello-mp3@1.1.1/C3.mp3
+violoncelle_Gs2 tonejs-instrument-cello-mp3@1.1.1/Gs2.mp3
+tuba_F1 tonejs-instrument-tuba-mp3@1.1.2/F1.mp3
+tuba_F2 tonejs-instrument-tuba-mp3@1.1.2/F2.mp3
+trombone_F2 tonejs-instrument-trombone-mp3@1.1.2/F2.mp3
+trombone_Cs2 tonejs-instrument-trombone-mp3@1.1.2/Cs2.mp3
+trombone_Gs2 tonejs-instrument-trombone-mp3@1.1.2/Gs2.mp3
+cor_F3 tonejs-instrument-french-horn-mp3@1.1.2/F3.mp3
+cor_A3 tonejs-instrument-french-horn-mp3@1.1.2/A3.mp3
