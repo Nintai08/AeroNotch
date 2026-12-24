@@ -242,11 +242,11 @@ function deckTexture() {
 }
 
 class World {
-  constructor(canvas) {
+  constructor(canvas, frag = FRAG) {
     const g = this.g = canvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false, alpha: false });
     const make = (kind, src) => { const s = g.createShader(kind); g.shaderSource(s, src); g.compileShader(s); if (!g.getShaderParameter(s, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(s)); return s; };
     const p = this.p = g.createProgram();
-    g.attachShader(p, make(g.VERTEX_SHADER, '#version 300 es\nin vec2 p; void main() { gl_Position = vec4(p, 0, 1); }')); g.attachShader(p, make(g.FRAGMENT_SHADER, FRAG)); g.linkProgram(p); g.useProgram(p);
+    g.attachShader(p, make(g.VERTEX_SHADER, '#version 300 es\nin vec2 p; void main() { gl_Position = vec4(p, 0, 1); }')); g.attachShader(p, make(g.FRAGMENT_SHADER, frag)); g.linkProgram(p); g.useProgram(p);
     if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(p));
     g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
     const at = g.getAttribLocation(p, 'p'); g.enableVertexAttribArray(at); g.vertexAttribPointer(at, 2, g.FLOAT, false, 0, 0);

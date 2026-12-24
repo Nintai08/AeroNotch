@@ -1,5 +1,5 @@
 // Filme la page image par image.
-//   node filmer.js <dossier de sortie> [--taille 1440] [--ips 60] [--de 0] [--a 67] [--images 12.5,20] [--net] [--bouge]
+//   node filmer.js <dossier de sortie> [--taille 1440] [--ips 60] [--de 0] [--a 67] [--images 12.5,20] [--net] [--bouge] [--page verre/index.html]
 // Quand la caméra bouge vite, chaque image est la moyenne de plusieurs prises : c'est le flou d'un vrai obturateur (--net s'en passe).
 // --bouge ne refait que les morceaux qui contiennent un mouvement rapide.
 // Sans --images : écrit image.mp4 (muet) et reperes.json (les instants des bruitages, pour musique.js).
@@ -25,7 +25,7 @@ function png(w, h, rgb) {
 async function open(browser) {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: scale });
   page.on('pageerror', e => { console.error('PAGE', e.message); process.exitCode = 1; });
-  await page.goto('file://' + path.join(__dirname, 'index.html')); const { cues, duration } = await page.evaluate(s => ready(s), scale);
+  await page.goto('file://' + path.resolve(__dirname, opt('page', 'index.html'))); const { cues, duration } = await page.evaluate(s => ready(s), scale);
   const cdp = await page.context().newCDPSession(page);
   const take = async (t, format = 'png') => { await page.evaluate(t => new Promise(r => { seek(t); requestAnimationFrame(() => r()); }), t); return Buffer.from((await cdp.send('Page.captureScreenshot', { format, optimizeForSpeed: true, clip: { x: 0, y: 0, width: 1920, height: 1080, scale }, ...(format === 'jpeg' ? { quality: 92 } : {}) })).data, 'base64'); };
   const shot = async t => {
