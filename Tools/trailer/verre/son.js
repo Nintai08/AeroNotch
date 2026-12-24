@@ -96,7 +96,7 @@ function suck(t, len, db = 0) {
 const drip = (n, t, rate, db, pan = 0, more = {}) => play('goutte' + n, t, { rate, db, pan, wet: .55, deep: .35, high: 9000, ...more });
 
 // ───────────── Le film ─────────────
-const T = Object.fromEntries(['rim', 'swell', 'neck', 'snap', 'fall', 'splash', 'open', 'message', 'casque', 'charge', 'touches', 'mission', 'volume', 'nuit', 'goutte', 'born', 'drop'].map(n => [n, at(n)])), OPEN = T.open;
+const T = Object.fromEntries(['rim', 'swell', 'neck', 'snap', 'fall', 'splash', 'open', 'message', 'casque', 'charge', 'touches', 'mission', 'micro', 'mute', 'volume', 'nuit', 'goutte', 'born', 'drop'].map(n => [n, at(n)])), OPEN = T.open;
 
 // 1. Le Mac, dans le noir. Un doigt fait chanter un verre ; un archet, très loin ; une seule note de piano.
 play('vapeur', .3, { rate: .42, len: 3.8, db: -37, high: 1500, up: 1.2, down: .3, wet: .1 });
@@ -132,7 +132,7 @@ function unfold(t, k) { play('plaque', t, { rate: .516, db: -13 + k, wet: .6, de
 drip(1, OPEN - .30, .7, -14, -.3); drip(3, OPEN - .12, .55, -12, .3);
 impact(OPEN, -7, { piano: ['Cs2', 'Cs1'], tune: 1.12, boom: -5, bright: -1, brass: [['tuba', 'Cs2', 0], ['trombone', 'Gs2', .3, -2], ['contrebasse', 'Cs2', -.3]] }); unfold(OPEN, 0);
 // 7. Le tempo. 120 battements par minute, de la barre ouverte jusqu'à la nuit. Deux touches le suspendent, un doigt le fait monter, un autre l'éteint.
-const BEAT = .5, beat = n => 214 / 24 + n * BEAT, on = t => Math.round((t - beat(0)) / BEAT), [TAP, MISSION, LOUD, DARK] = [T.touches, T.mission, T.volume, T.nuit].map(on), LAST = DARK + 3, DROP = on(T.drop);
+const BEAT = .5, beat = n => 214 / 24 + n * BEAT, on = t => Math.round((t - beat(0)) / BEAT), [TAP, MISSION, MICRO, LOUD, DARK] = [T.touches, T.mission, T.micro, T.volume, T.nuit].map(on), LAST = DARK + 3, DROP = on(T.drop);
 /// Un coup sec, pour les coupes : les mêmes peaux et la même porte que le grand choc, sans sa traîne.
 function strike(t, k = 0, { tune = 1, bright = 0 } = {}) {
   const to = hits; play('sub', t, { rate: .95 * tune, len: .5, db: -9 + k, to, wet: 0, down: .25, high: 170, shape: x => Math.exp(-x * 5) });
@@ -152,15 +152,17 @@ function drive(a, b, v) {
 }
 drive(1, TAP, k => .9 * k); drive(MISSION, LAST, k => .92 + .08 * k);
 // Les coupes, chacune à sa hauteur.
-[['message', -4.5, 1.12], ['casque', -4.5, 1.0], ['charge', -3.5, 1.08], ['touches', -7, 1.2], ['volume', -6, 1.16], ['nuit', -2.5, 1.0]].forEach(([n, k, tune]) => strike(T[n], k, { tune, bright: 1 }));
+[['message', -4.5, 1.12], ['casque', -4.5, 1.0], ['charge', -3.5, 1.08], ['touches', -7, 1.2], ['micro', -6.5, 1.08], ['volume', -6, 1.16], ['nuit', -2.5, 1.0]].forEach(([n, k, tune]) => strike(T[n], k, { tune, bright: 1 }));
 // Ce que fait chaque plan : deux notes pour le message, le verre du casque, la charge qui monte, les deux touches, les fenêtres qui s'écartent, les crans sous le doigt.
 play('cloche', T.message + .125, { rate: bell('Gs7'), db: -11, pan: .15, len: 2, down: 1, wet: .45, deep: .3 }); play('cloche', T.message + .25, { rate: bell('Cs8'), db: -9, pan: .25, len: 2, down: 1, wet: .45, deep: .3 });
 play('eclat', T.casque + .125, { rate: 1.144, db: -17, wet: .5, deep: .3, pan: -.2 }); play('cloche2', T.casque + .25, { rate: 1.5, db: -16, wet: .5, deep: .3, len: 1.2, down: .7, pan: .2 });
 play('verre_hante', T.charge + .04, { rate: x => .6 * Math.pow(2, 1.3 * x / .6), len: .6, db: -15, shape: x => .3 + .7 * x / .6, down: .05, wet: .3, high: 5200 }); play('cloche2', T.charge + .625, { rate: 2, db: -16, wet: .5, deep: .3, len: 1, down: .6 });
 // Deux touches, et rien d'autre : tout s'est tu. Puis l'écran répond.
-for (const [i, c] of cues.filter(c => c.name === 'tap').entries()) { play('choc2', c.t, { rate: 1.5 + .25 * i, len: .22, db: -8, low: 180, down: .15, to: hits, wet: .5, deep: .2, pan: -.2 }); play('tom_doux', c.t, { rate: 1.5 + .2 * i, db: -9, to: hits, wet: .4, len: .4, down: .3 }); drip(1, c.t, 1.25 + .25 * i, -13, -.2); }
+for (const [k, c] of cues.filter(c => c.name === 'tap').entries()) { const i = k < 2 ? k : k - 2; play('choc2', c.t, { rate: 1.5 + .25 * i, len: .22, db: -8, low: 180, down: .15, to: hits, wet: .5, deep: .2, pan: -.2 }); play('tom_doux', c.t, { rate: 1.5 + .2 * i, db: -9, to: hits, wet: .4, len: .4, down: .3 }); drip(1, c.t, 1.25 + .25 * i, -13, -.2); }
 impact(T.mission, -4.5, { piano: ['As1', 'As0'], tune: 1.12, boom: -4, bright: 1, brass: [['tuba', 'As1', 0], ['trombone', 'F3', .3, -3], ['contrebasse', 'As1', -.2]] }); unfold(T.mission, -4);
 for (let i = 0; i < 5; i++) play('passage', T.mission + .03 + .028 * i, { rate: 2.1 + .18 * i, len: .30, db: -17, high: 6500, up: .02, down: .2, wet: .4, pan: [-.6, 0, .6, -.35, .35][i] });
+// Trois touches : le micro se coupe. Une braise de verre, grave, et l'étiquette qui sort du bord.
+unfold(T.mute, -8); play('verre_grave', T.mute, { rate: .944, len: 1.1, db: -17, up: .16, down: .6, wet: .5, deep: .3, high: 1700 }); play('sub', T.mute, { rate: 1.3, len: .5, db: -15, to: hits, wet: 0, down: .3, high: 200, shape: x => Math.exp(-x * 5) }); play('cloche2', T.mute + .02, { rate: .5, len: 1.2, db: -17, down: .8, wet: .5, deep: .3, pan: -.25 });
 // Les crans du doigt montent une gamme, puis redescendent celle de la nuit.
 const UP = ['Cs7', 'Ds7', 'F7', 'Gs7', 'As7', 'Cs8', 'Ds8', 'F8', 'Gs8'], DOWN = ['Fs6', 'Gs6', 'As6', 'Cs7', 'Ds7', 'F7', 'Gs7', 'As7', 'Cs8'];
 for (const c of ticks) { const up = c.t < T.nuit, v = c.p.v; play('choc2', c.t, { rate: 1.5 + .9 * v, len: .10, db: up ? -19 + 6 * v : -13, low: 450, down: .06, wet: .25, pan: up ? .3 : -.3 }); play('cloche', c.t, { rate: bell((up ? UP : DOWN)[Math.round(v * 8)]), len: .6, db: up ? -26 + 6 * v : -21, down: .4, wet: .5, deep: .2, pan: up ? .3 : -.3, high: up ? 9000 : 1200 + 5000 * v }); }
@@ -188,7 +190,8 @@ const END = (LENGTH - beat(0)) / BEAT, SCORE = [
   [7, 9, 'Fs1', ['Cs3', 'As3'], ['F4', 'Cs5'], 'As3', ['Fs2', 'Cs3', 'Gs3', 'As3'], -1.5],
   [9, TAP, 'Gs1', ['Ds3', 'Gs3'], ['C5', 'Ds5'], 'C4', ['Gs2', 'Ds3', 'As3', 'C4'], -.5],
   [TAP, MISSION, null, [], ['Ds5', 'Gs5'], null, null, -4],
-  [MISSION, LOUD, 'As1', ['F2', 'Cs3', 'F3'], ['Gs4', 'C5', 'F5'], 'F4', ['As2', 'F3', 'C4', 'Cs4'], 1.5],
+  [MISSION, MICRO, 'As1', ['F2', 'Cs3', 'F3'], ['Gs4', 'C5', 'F5'], 'F4', ['As2', 'F3', 'C4', 'Cs4'], 1.5],
+  [MICRO, LOUD, 'Gs1', ['Ds3', 'C4'], ['Gs4', 'C5', 'Ds5'], 'C4', ['Gs2', 'Ds3', 'As3', 'C4'], 1],
   [LOUD, DARK, 'Fs1', ['Cs3', 'As3'], ['F4', 'Cs5', 'Gs5'], 'As4', ['Fs2', 'Cs3', 'Gs3', 'As3'], .5],
   [DARK, DARK + 3.6, 'Ds1', ['As2', 'Fs3'], ['F4', 'As4', 'Cs5'], 'As3', ['Ds3', 'As3', 'Cs4', 'F4'], .5],
   [DROP, DROP + 4, 'Cs2', ['Gs2', 'F3', 'Cs4'], ['F4', 'Gs4', 'C5', 'F5'], 'F4', ['Cs3', 'Gs3', 'Ds4', 'F4'], 1.5],
@@ -205,16 +208,16 @@ for (const [a, b, bass, low, high, voice, run, k] of SCORE) {
   if (run) for (let i = 0, n; (n = a + i * (a >= DROP + 4 ? 1 : .5)) < Math.min(b, a < DROP ? DARK + 2 : END - 2.5) - 1e-6; i++) felt(run[[0, 1, 2, 3, 2, 3, 1, 2][i % 8]], Math.max(beat(n) + (luck() - .5) * .014, beat(a)), -25 + k + (i % 4 ? 0 : 2) + luck() * 1.6, i % 2 ? .35 : -.35, { len: 3.2, high: 3800 });
 }
 // Le chant. Le même motif au début et à la fin : quatre notes qui montent, puis se posent.
-for (const [n, v, db] of [[1, 'Gs4', -17], [2, 'Cs5', -16.5], [3, 'Ds5', -16], [4, 'F5', -14], [5.5, 'Ds5', -16], [6, 'C5', -16], [7, 'As4', -14.5], [8, 'Cs5', -15], [8.5, 'F5', -15], [9, 'Ds5', -14], [10, 'Gs5', -14], [MISSION, 'F5', -12], [MISSION + 1, 'Gs5', -13], [MISSION + 1.5, 'C6', -13.5], [LOUD, 'As4', -13], [LOUD + .5, 'Cs5', -12.5], [LOUD + 1, 'F5', -12], [LOUD + 1.5, 'Gs5', -11.5], [DARK, 'F5', -12], [DARK + 1, 'Ds5', -13], [DARK + 1.5, 'Cs5', -13], [DARK + 2, 'As4', -13],
+for (const [n, v, db] of [[1, 'Gs4', -17], [2, 'Cs5', -16.5], [3, 'Ds5', -16], [4, 'F5', -14], [5.5, 'Ds5', -16], [6, 'C5', -16], [7, 'As4', -14.5], [8, 'Cs5', -15], [8.5, 'F5', -15], [9, 'Ds5', -14], [10, 'Gs5', -14], [MISSION, 'F5', -12], [MISSION + 1, 'Gs5', -13], [MISSION + 1.5, 'C6', -13.5], [MICRO, 'Ds5', -12.5], [MICRO + 1, 'C5', -13], [MICRO + 1.5, 'Gs4', -13.5], [LOUD, 'As4', -13], [LOUD + .5, 'Cs5', -12.5], [LOUD + 1, 'F5', -12], [LOUD + 1.5, 'Gs5', -11.5], [DARK, 'F5', -12], [DARK + 1, 'Ds5', -13], [DARK + 1.5, 'Cs5', -13], [DARK + 2, 'As4', -13],
   [DROP, 'F5', -12], [DROP + 2, 'Gs4', -13], [DROP + 3, 'Cs5', -13], [DROP + 4, 'F5', -11.5], [DROP + 5.5, 'Ds5', -13.5], [DROP + 6, 'Cs5', -13.5], [DROP + 8, 'Gs4', -14], [DROP + 9, 'F5', -16]]) { const t = beat(n) + (n % 1 ? .006 : .002); felt(v, t, db, .08); felt(midi(v) - 12, t + .009, db - 5, -.12, { high: 3000 }); }
 // Dans le noir : deux notes, et des cordes si loin qu'on les devine. Elles grandissent jusqu'au choc.
 felt('F5', T.born + .12, -18); felt('C6', T.born + .37, -22, .25);
 const near0 = T.drop - T.born, dawn = x => .06 + .94 * smooth(x, 0, near0) ** 2; section('violons', 'Gs5', T.born, near0, { db: -40, up: .4, down: .1, high: 6000, swell: dawn, deep: .7 }); section('violons', 'C5', T.born, near0, { db: -40, up: .4, down: .1, swell: dawn, pan: -.3, deep: .7 }); cloud('choeur', T.born, near0, { rate: hz(midi('F4')) / 540.9, db: -38, up: .4, down: .1, swell: dawn });
 // Le nom : la harpe suit les lettres, du centre vers les bords.
 ['Cs4', 'Gs4', 'C5', 'Ds5', 'F5', 'Gs5', 'C6', 'F6'].forEach((n, i) => pluck(n, T.drop + .06 + .135 * i, -19 - .5 * i, (i % 2 ? 1 : -1) * .1 * i));
-for (const [n, v] of [[4, 'Fs2'], [8, 'Cs2'], [MISSION, 'As2'], [LOUD, 'Fs2'], [DROP, 'Cs3'], [DROP + 4, 'Fs2'], [DROP + 8, 'Cs3']]) if (n !== 8 && n !== 4) felt(v, beat(n), -15, 0, { high: 1800 });
+for (const [n, v] of [[4, 'Fs2'], [8, 'Cs2'], [MISSION, 'As2'], [MICRO, 'Gs2'], [LOUD, 'Fs2'], [DROP, 'Cs3'], [DROP + 4, 'Fs2'], [DROP + 8, 'Cs3']]) if (n !== 8 && n !== 4) felt(v, beat(n), -15, 0, { high: 1800 });
 /// La main sur le volume de la musique : elle retient son souffle sous les deux touches, monte avec un doigt, s'étouffe avec l'autre. En décibels, et le coupe-haut.
-const fader = t => t >= T.goutte ? [0, 22000] : t >= T.nuit ? [mix(1, -34, smooth(t, T.nuit + .15, T.nuit + 1.7)), 22000 * Math.pow(.008, smooth(t, T.nuit + .05, T.nuit + 1.55))] : t >= T.volume - .05 ? [mix(mix(0, -9, smooth(t, T.volume - .05, T.volume + .07)), 1, smooth(t, T.volume + .08, T.volume + .92)), mix(mix(22000, 1500, smooth(t, T.volume - .05, T.volume + .07)), 22000, smooth(t, T.volume + .08, T.volume + .92) ** 2)] : [-9 * smooth(t, T.touches - .04, T.touches + .22) * (1 - smooth(t, T.mission - .16, T.mission + .10)), 22000];
+const fader = t => t >= T.goutte ? [0, 22000] : t >= T.nuit ? [mix(1, -34, smooth(t, T.nuit + .15, T.nuit + 1.7)), 22000 * Math.pow(.008, smooth(t, T.nuit + .05, T.nuit + 1.55))] : t >= T.volume - .05 ? [mix(mix(0, -9, smooth(t, T.volume - .05, T.volume + .07)), 1, smooth(t, T.volume + .08, T.volume + .92)), mix(mix(22000, 1500, smooth(t, T.volume - .05, T.volume + .07)), 22000, smooth(t, T.volume + .08, T.volume + .92) ** 2)] : [-9 * smooth(t, T.touches - .04, T.touches + .22) * (1 - smooth(t, T.mission - .16, T.mission + .10)) - 4 * smooth(t, T.micro - .02, T.micro + .08) * (1 - smooth(t, T.mute - .04, T.mute + .14)), 22000];
 
 // ───────────── La salle ───────────── Son empreinte, telle quelle, puis à demi-vitesse : deux fois plus grande.
 function fft(re, im, inverse) { const n = re.length; for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } } for (let s = 2; s <= n; s <<= 1) { const h = s >> 1, a = (inverse ? TAU : -TAU) / s, c = new Float64Array(h), d = new Float64Array(h); for (let k = 0; k < h; k++) { c[k] = Math.cos(a * k); d[k] = Math.sin(a * k); } for (let i = 0; i < n; i += s) for (let k = 0; k < h; k++) { const p = i + k, q = p + h, x = re[q] * c[k] - im[q] * d[k], y = re[q] * d[k] + im[q] * c[k]; re[q] = re[p] - x; im[q] = im[p] - y; re[p] += x; im[p] += y; } } if (inverse) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; } }
