@@ -47,6 +47,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
+        if let i = args.firstIndex(of: "--gestes"), args.count > i + 1, let time = Double(args[i + 1]) {
+            var count: [String: Int] = [:]
+            Pad.shared.onEvent = { event in switch event { case .tap(let z): count["touche \(z.rawValue)", default: 0] += 1; case .begin(let z, _): count["glissé \(z.rawValue)", default: 0] += 1; default: break } }
+            Pad.shared.listen(Set(Zone.allCases))
+            DispatchQueue.main.asyncAfter(deadline: .now() + time) { print(count.isEmpty ? "aucun geste" : count.map { "\($0) × \($1)" }.sorted().joined(separator: "\n")); exit(0) }
+            return
+        }
         // AeroNotch --sante : les mesures du moment, et les apps les plus gourmandes. N'alerte pas.
         if args.contains("--sante") {
             let h = Vitals.read(), loads = Vitals.loads(during: 2)
@@ -86,6 +93,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // --chrono <secondes>, --concentration <minutes>, --appareils-faux
             island.demo(stopwatch: value("--chrono").flatMap(Double.init), laps: args.contains("--tours"), focus: value("--concentration").flatMap(Double.init), held: ["WhatsApp", "Discord", "WhatsApp"],
                         cells: args.contains("--appareils-faux") ? [Cell(name: "MacBook", symbol: "laptopcomputer", level: 64, charging: true), Cell(name: "AirPods Pro", symbol: "airpods.pro", level: 71, parts: [.init(name: "G", level: 71), .init(name: "D", level: 88)]), Cell(name: "Logi M650", symbol: "computermouse.fill", level: 45), Cell(name: "Clavier", symbol: "keyboard.fill", level: 12)] : nil)
+            island.model.pad.saving = false
+            if let zone = value("--endroit").flatMap(Zone.init(rawValue:)) { island.model.pad.zone = zone }
             island.demo(page: Page(rawValue: value("--page") ?? "") ?? .music, files: files, minutes: value("--minuteur").flatMap(Double.init))
         }
         island.start()
@@ -93,12 +102,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if value("--show") == "message", let host = value("--site") { island.demo(Message(id: "essai", app: "Google Chrome", title: "Camille", subtitle: host, body: "t’a envoyé un Snap", site: Site.find(app: "Google Chrome", subtitle: host, body: ""))) }
         else if value("--show") == "message", args.contains("--depuis-iphone") { island.demo(Message(id: "essai", app: value("--depuis-iphone") ?? "", title: "Camille", subtitle: "", body: "Tu viens ce soir ? On mange vers 20 h.", phone: true)) }
         else if value("--show") == "message" { island.demo(Message(id: "essai", app: "Messages", title: "Essai", subtitle: "", body: "Voici à quoi ressemble une notification quand elle arrive dans l’encoche, sur deux lignes au plus.")) }
+        // --vitrine : un morceau et des Claude inventés, pour les images de la documentation.
+        if args.contains("--vitrine") { island.stage() }
         if args.contains("--show") { island.demoClaudes() }
         // --iphone, --telephone : comme si le réseau venait de là.
         // --wifi : montre le réseau actuel et le teste pour de vrai. --page-test <adresse> : une autre page que celle d'Apple, pour imiter un réseau à connexion.
         if let page = value("--page-test").flatMap(URL.init(string:)) { Probe.page = page }
         if args.contains("--wifi") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [island] in island.demo(network: args.contains("--iphone") ? .apple : args.contains("--telephone") ? .other : .none) } }
         if args.contains("--branchements") { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [island] in island.demo(arrivals: ["chargeur", "casque", "disque"].compactMap { Notice.samples[$0] }) } }
+        // --halo <endroit> [--a 0.6] : l'effet d'un geste, figé. --gestes <secondes> : dit ce que le vrai trackpad ferait, sans rien faire.
+        if let zone = value("--halo").flatMap(Zone.init(rawValue:)) {
+            island.halo.frozen = true
+            let act = value("--act").map(Act.find) ?? island.model.pad.act(zone), at = value("--a").flatMap(Double.init) ?? 0.6
+            if zone.isCorner { island.halo.show(act, in: zone) }
+            else { island.halo.show(Level(kind: act.kind ?? .volume, value: at, symbol: act.symbol), at: 0.2 + at * 0.6, in: zone) }
+        }
         if args.contains("--parcours") { island.rehearse(from: value("--parcours").flatMap(Double.init) ?? 0) }
     }
     func applicationWillTerminate(_ notification: Notification) { island.stop() }

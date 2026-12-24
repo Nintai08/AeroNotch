@@ -3,7 +3,7 @@ import NotchCore
 
 /// Un niveau à montrer.
 struct Level: Equatable {
-    enum Kind: Equatable { case volume, brightness }
+    enum Kind: Equatable { case volume, brightness, keyboard }
     let kind: Kind
     var value: Double
     var muted = false
@@ -59,7 +59,7 @@ final class Levels {
     /// Vrai si la touche est pour nous.
     private func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput { if let tap { CGEvent.tapEnable(tap: tap, enable: true) }; return false }
-        // Un essai ne prend que ses propres touches : celles d'Alexis restent à la vraie app.
+        // Un essai ne prend que ses propres touches : les vraies restent à l'app installée.
         if dry, event.getIntegerValueField(.eventSourceUnixProcessID) != Int64(getpid()) { return false }
         guard type.rawValue == 14, let press = NSEvent(cgEvent: event), press.subtype.rawValue == 8, let (key, down) = MediaKey.parse(press.data1) else { return false }
         let flags = press.modifierFlags.intersection([.option, .shift, .command, .control])
@@ -87,7 +87,21 @@ final class Levels {
     /// Pendant qu'on glisse, et juste après, le casque répète des valeurs arrondies : on ne les écoute pas.
     private var deaf = 0.0, ends: Double?
     /// La barre sous le doigt ou la souris.
-    func slide(_ level: Level, to value: Double) {
+    func slide(_ level: Level, to value: Double) { onLevel(apply(level, value)) }
+    /// Où en est ce réglage ; nil s'il ne se règle pas (un écran HDMI n'a souvent pas de volume).
+    func now(_ kind: Level.Kind) -> Level? {
+        switch kind {
+        case .volume:
+            guard sound.adjustable, let v = Sound.volume() else { return nil }
+            let value = dry ? dryVolume ?? 0.5 : v.muted ? 0 : v.value
+            return Level(kind: .volume, value: value, muted: value < 0.001, symbol: value < 0.001 ? "speaker.slash.fill" : v.headphones ?? "speaker.wave.3.fill", ears: v.headphones != nil, gear: v.headphones)
+        case .brightness: return (dry ? dryLight ?? Light.value : Light.value).map { Level(kind: .brightness, value: $0, symbol: "sun.max.fill") }
+        case .keyboard: return (dry ? dryKeys ?? Keys.value : Keys.value).map { Level(kind: .keyboard, value: $0, symbol: "light.max") }
+        }
+    }
+    private var dryKeys: Double?
+    /// Règle pour de vrai, sans rien afficher, et rend le niveau obtenu.
+    func apply(_ level: Level, _ value: Double) -> Level {
         let value = value < 0.008 ? 0 : value > 0.992 ? 1 : value
         var level = level
         level.value = value
@@ -98,10 +112,11 @@ final class Levels {
             level.muted = value < 0.001
             level.symbol = level.muted ? "speaker.slash.fill" : level.gear ?? "speaker.wave.3.fill"
         case .brightness: if dry { dryLight = value } else { Light.set(value) }
+        case .keyboard: if dry { dryKeys = value } else { Keys.set(value) }
         }
         // Un petit cran sous le doigt, une fois, en arrivant au bout.
         if value == 0 || value == 1 { if ends != value { ends = value; NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) } } else { ends = nil }
-        onLevel(level)
+        return level
     }
     private func dryPress(_ key: MediaKey, _ fine: Bool) {
         let old = dryVolume ?? 0.5, next = key == .mute ? old : stepped(old, up: key == .volumeUp, fine: fine)

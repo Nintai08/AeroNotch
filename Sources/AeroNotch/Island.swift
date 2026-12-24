@@ -39,7 +39,7 @@ final class Island {
         place()
         wire()
         player.start(); battery.start(); sound.start(); devices.start(); strip.start()
-        if forced == nil { vitals.start(); levels.start(); wifi.start(ask: Bundle.main.bundlePath.hasPrefix("/Applications/")) }
+        if forced == nil { vitals.start(); levels.start(); startGestures(); wifi.start(ask: Bundle.main.bundlePath.hasPrefix("/Applications/")) }
         // Une version d'essai ne demande pas l'autorisation : c'est l'app installée qui en a besoin.
         if forced == nil || forced == .message { banners.start(ask: Bundle.main.bundlePath.hasPrefix("/Applications/")) }
         let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .leftMouseDown, .leftMouseUp]
@@ -52,7 +52,7 @@ final class Island {
         }
         refresh()
     }
-    func stop() { player.stop() }
+    func stop() { player.stop(); Pad.shared.stop(); Pointer.release() }
 
     // MARK: Fenêtre
 
@@ -161,7 +161,7 @@ final class Island {
     private func follow(_ type: NSEvent.EventType) {
         let board = NSPasteboard(name: .drag)
         switch type {
-        case .leftMouseDown: boardCount = board.changeCount; carrying = false
+        case .leftMouseDown: boardCount = board.changeCount; carrying = false; if !tapClicks { Pad.shared.clicked() }
         case .leftMouseDragged:
             if !carrying, board.changeCount != boardCount, !Handle.Grip.carrying, Landing.holdsFiles(board) { carrying = true }
             if carrying { approach() }
@@ -249,7 +249,7 @@ final class Island {
     private func wire() {
         strip.overIsland = { [weak self] in guard let self else { return false }; return self.zone.contains(pointer()) }
         player.onChange = { [weak self] track, cover in
-            guard let self else { return }
+            guard let self, !self.staged else { return }
             withAnimation(.spring(duration: 0.45, bounce: 0.15)) {
                 self.model.track = track
                 self.model.cover = cover?.image
@@ -376,6 +376,109 @@ final class Island {
         model.saveNote = { [weak self] in self?.saveNote() }
     }
     private lazy var levels = Levels(sound: sound)
+
+    // MARK: Les gestes du trackpad
+
+    let halo = Halo()
+    private var moving: (zone: Zone, level: Level, base: Double, notch: Bool)?, unlit: DispatchWorkItem?
+    /// « Toucher pour cliquer » est allumé : un clic suit chaque touche, il ne dit plus rien.
+    private let tapClicks = ["com.apple.AppleMultitouchTrackpad", "com.apple.driver.AppleBluetoothMultitouch.trackpad"].contains { CFPreferencesCopyAppValue("Clicking" as CFString, $0 as CFString) as? Bool == true }
+
+    private func startGestures() {
+        let pad = Pad.shared
+        pad.onEvent = { [weak self] in self?.gesture($0) }
+        pad.onFinger = { [weak self] in self?.model.pad.finger = $0 }
+        model.pad.onChange = { [weak self] in self?.listenGestures() }
+        listenGestures()
+        // Après une veille, macOS n'envoie plus rien tant qu'on ne redemande pas.
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { _ in DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { MainActor.assumeIsolated { pad.check(force: true) } } }
+        }
+        let look = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { _ in MainActor.assumeIsolated { pad.check() } }
+        look.tolerance = 10
+    }
+    private func listenGestures() { Pad.shared.listen(Pad.on ? model.pad.live : []) }
+
+    func gesture(_ event: Gestures.Event) {
+        switch event {
+        case .tap(let zone):
+            let act = model.pad.act(zone)
+            guard act != .none, levels.dry || !Screen.gaming() else { return }
+            light(zone)
+            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+            halo.show(act, in: zone)
+            if !levels.dry { perform(act, zone) }
+        case .begin(let zone, let at):
+            // Un bouton tenu enfoncé : on sélectionne ou on déplace quelque chose.
+            guard levels.dry || (NSEvent.pressedMouseButtons == 0 && !Screen.gaming()), let kind = model.pad.act(zone).kind, let level = levels.now(kind) else { return }
+            light(zone, stay: true)
+            if !levels.dry { Pointer.hold() }
+            // En haut, la barre de l'encoche est déjà au bon endroit.
+            let notch = zone == .top && levels.free() && Screen.notched.map { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } == true
+            moving = (zone, level, level.value, notch)
+            show(level, at)
+        case .move(let zone, let by, let at):
+            guard var m = moving, m.zone == zone else { return }
+            Pointer.keep()
+            let wanted = m.base + by, value = min(1, max(0, wanted))
+            // Au bout, repartir dans l'autre sens agit tout de suite.
+            m.base += value - wanted
+            let old = m.level.value
+            if value != old { m.level = levels.apply(m.level, value) }
+            if Int(old * 16) != Int(value * 16) { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+            moving = m
+            show(m.level, at)
+        case .end:
+            guard moving != nil else { return }
+            moving = nil
+            Pointer.release(); halo.release(); light(nil)
+        }
+    }
+    private func show(_ level: Level, _ at: Double) {
+        guard let m = moving else { return }
+        halo.model.bare = m.notch
+        halo.show(level, at: at, in: m.zone)
+        if m.notch { levels.onLevel(level) }
+    }
+    /// L'endroit s'allume aussi sur la page des raccourcis, qui passe à ses réglages.
+    private func light(_ zone: Zone?, stay: Bool = false) {
+        unlit?.cancel()
+        if let zone { model.pad.lit = zone; if model.face == .open, model.page == .shortcuts { withAnimation(.spring(duration: 0.3, bounce: 0.25)) { model.pad.zone = zone } } }
+        guard !stay else { return }
+        let work = DispatchWorkItem { [weak self] in self?.model.pad.lit = nil }
+        unlit = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
+    }
+    private func perform(_ act: Act, _ zone: Zone) {
+        func later(_ run: @escaping @MainActor () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { MainActor.assumeIsolated(run) } }
+        if let id = act.shortcut { return Run.start("/usr/bin/shortcuts", ["run", id]) }
+        switch act.id {
+        case "mission": Run.dock("expose.awake")
+        case "fenetres": Run.dock("expose.front.awake")
+        case "bureau": Run.dock("showdesktop.awake")
+        case "apps": Run.open("/System/Applications/Apps.app")
+        case "spotlight": Run.spotlight()
+        case "capture": model.capture()
+        case "lecture": halo.show(act, name: model.track?.playing == true ? "Pause" : "Lecture", symbol: model.track?.playing == true ? "pause.fill" : "play.fill", in: zone); model.toggle()
+        case "suivant": model.next()
+        case "muet": sound.press(.mute, fine: false) { [halo] v in let off = v.muted || v.value < 0.001; halo.show(act, name: off ? "Son coupé" : "Son remis", symbol: off ? "speaker.slash.fill" : "speaker.wave.3.fill", in: zone) }
+        case "micro": sound.muted { [weak self] muted in
+            guard let self, let muted else { return }
+            self.sound.setMuted(!muted) { [weak self] now in self?.model.muted = now; self?.halo.show(act, name: now == true ? "Micro coupé" : "Micro ouvert", symbol: now == true ? "mic.slash.fill" : "mic.fill", in: zone) }
+        }
+        case "sombre":
+            let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) != .darkAqua
+            halo.show(act, name: dark ? "Mode sombre" : "Mode clair", symbol: dark ? "moon.fill" : "sun.max.fill", in: zone); model.dark = dark; Spaces.setDark(dark)
+        case "note": model.writeNote()
+        case "concentration":
+            halo.show(act, name: model.focus == nil ? "Concentration" : "Concentration finie", in: zone)
+            if model.focus == nil { model.startFocus(model.lastFocus) } else { model.stopFocus() }
+        // Le temps de voir l'effet.
+        case "ecran": later { Run.start("/usr/bin/pmset", ["displaysleepnow"]) }
+        case "verrouiller": later { Run.lock() }
+        default: break
+        }
+    }
     private var links: Set<AnyCancellable> = []
 
     private var messages = Turns<Message>(), turn: DispatchWorkItem?
@@ -547,6 +650,7 @@ final class Island {
         if wifi.canAskName { add("Afficher le nom du Wi-Fi…") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")!) } }
         add("Claude actifs quand rien d’autre ne s’affiche", Claudes.idle) { [model] in Claudes.idle.toggle(); model.claudes.look() }
         add("Son et luminosité dans l’encoche", Levels.on) { Levels.on.toggle() }
+        add("Raccourcis du trackpad", Pad.on) { [weak self] in Pad.on.toggle(); self?.listenGestures() }
         add("Alertes de performance", Vitals.on) { Vitals.on.toggle() }
         menu.addItem(.separator())
         add("Fond d’écran autour de l’encoche en plein écran", strip.enabled) { [strip] in strip.enabled.toggle() }
@@ -575,6 +679,31 @@ final class Island {
         if let stopwatch { var s = Stopwatch(now: now - stopwatch); if laps { s.lap(now: now - stopwatch * 0.6); s.lap(now: now - stopwatch * 0.25) }; model.stopwatch = s }
         if let focus { model.focus = Countdown(minutes: focus, now: now - focus * 20); model.held = held }
         model.gauges.fake = cells; brain.timing = model.activity != nil
+    }
+    /// Un morceau et des Claude inventés : les photos ne montrent rien de vrai.
+    private var staged = false
+    func stage() {
+        staged = true
+        let now = Date().timeIntervalSince1970
+        model.track = Track(title: "Dernières lueurs", artist: "Les Rivages", duration: 214, elapsed: 83, at: now)
+        model.cover = NSImage(size: NSSize(width: 300, height: 300), flipped: false) { frame in
+            NSGradient(colors: [NSColor(srgbRed: 0.99, green: 0.66, blue: 0.36, alpha: 1), NSColor(srgbRed: 0.93, green: 0.36, blue: 0.47, alpha: 1), NSColor(srgbRed: 0.33, green: 0.18, blue: 0.46, alpha: 1)])?.draw(in: frame, angle: 90)
+            NSColor(srgbRed: 1, green: 0.90, blue: 0.70, alpha: 1).setFill(); NSBezierPath(ovalIn: NSRect(x: 95, y: 92, width: 110, height: 110)).fill()
+            for (i, tone) in [0.30, 0.20, 0.12].enumerated() {
+                let hill = NSBezierPath(), top = CGFloat(118 - i * 36)
+                hill.move(to: .zero); hill.line(to: NSPoint(x: 0, y: top))
+                hill.curve(to: NSPoint(x: 300, y: top - 12), controlPoint1: NSPoint(x: 90, y: top + (i == 1 ? -46 : 44)), controlPoint2: NSPoint(x: 200, y: top + (i == 1 ? 50 : -48)))
+                hill.line(to: NSPoint(x: 300, y: 0)); hill.close()
+                NSColor(srgbRed: tone * 1.5, green: tone * 0.6, blue: tone * 1.6, alpha: 1).setFill(); hill.fill()
+            }
+            return true
+        }
+        model.color = RGB(0.90, 0.38, 0.45)
+        let list: [(String, String, Double, UInt64, Double, String?)] = [("Refonte du site", "busy", 260, 1_240, 1.8, nil), ("Moteur du jeu", "busy", 1_500, 3_310, 4.6, "Unity"), ("Notes de version", "waiting", 40, 412, 0.05, nil)]
+        model.claudes.pretend(list.enumerated().compactMap { i, one in
+            let json = #"{"pid":\#(900_001 + i),"name":"\#(one.0)","status":"\#(one.1)","statusUpdatedAt":\#(Int((now - one.2) * 1000))}"#
+            return ClaudeSession.parse(Data(json.utf8)).map { Claudes.Window(session: $0, memory: one.3 * 1_048_576, watts: one.4, tty: "", heavy: one.5) }
+        })
     }
     func demo(_ message: Message) { received(message) }
     func demo(level: Level) { model.level = level }
@@ -619,7 +748,7 @@ final class Island {
                 self.pointer = { away }; self.mouse()
             }
         } }
-        // La règle : un vrai glissé de 105 points vers la gauche (dix minutes de plus), puis « Démarrer ». Le minuteur d'Alexis est rendu ensuite.
+        // La règle : un vrai glissé de 105 points vers la gauche (dix minutes de plus), puis « Démarrer ». Le vrai minuteur est rendu ensuite.
         let saved = UserDefaults.standard.data(forKey: "minuteur")
         func send(_ type: NSEvent.EventType, _ x: CGFloat, _ fromTop: CGFloat) {
             let spot = NSPoint(x: panel.frame.width / 2 + x, y: panel.frame.height - fromTop)
@@ -629,7 +758,7 @@ final class Island {
         at(7.4) { [self] in setTimer(nil); pointer = { middle }; mouse() }
         // De vrais clics dans la fenêtre : l'onglet des outils, puis sa première icône.
         at(7.65) { [self] in model.lastMinutes = 15; send(.leftMouseDown, -108, 16); send(.leftMouseUp, -108, 16) }
-        at(8.0) { [self] in say("onglet des outils : page \(model.page.rawValue)"); send(.leftMouseDown, -148, 58); send(.leftMouseUp, -148, 58) }
+        at(8.0) { [self] in say("onglet des outils : page \(model.page.rawValue)"); send(.leftMouseDown, -162, 58); send(.leftMouseUp, -162, 58) }
         at(8.3) { [self] in say("première icône : page \(model.page.rawValue)") }
         at(8.4) { send(.leftMouseDown, 60, 70) }
         for step in 1...21 { at(8.4 + Double(step) * 0.02) { send(.leftMouseDragged, 60 - CGFloat(step) * 5, 70) } }
@@ -674,7 +803,7 @@ final class Island {
                 NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: UInt(state << 8)), timestamp: 0, windowNumber: 0, context: nil, subtype: 8, data1: key.rawValue << 16 | state << 8, data2: -1)?.cgEvent?.post(tap: .cghidEventTap)
             }
         }
-        var before: (Double?, Double?) = (nil, nil)
+        var before: (Double?, Double?) = (Sound.volume()?.value, Light.value)
         at(29.8) { [self] in before = (Sound.volume()?.value, Light.value); say("touches écoutées : \(levels.tapped ? "oui" : "non")"); if levels.tapped { key(.volumeUp) } }
         at(30.2) { [self] in say("volume + : \(model.level.map { "\($0.kind) \(Int($0.value * 100)) %" } ?? "rien"), visage \(model.face.rawValue)"); if levels.tapped { key(.brightnessDown) } }
         at(30.6) { [self] in
@@ -694,7 +823,18 @@ final class Island {
         at(38.3) { [self] in say("touche de volume, encoche ouverte : \(model.face.rawValue)") }
         at(40.0) { [self] in say("ensuite, la même page : \(model.face.rawValue) \(model.page.rawValue)"); pointer = { away }; mouse() }
         at(41.0) { [self] in say("souris partie : \(model.face.rawValue), vrai son \(before.0 == Sound.volume()?.value ? "inchangé" : "CHANGÉ")") }
-        at(41.2) { [self] in say("fin, clics \(panel.ignoresMouseEvents ? "traversent" : "reçus")"); NSApp.terminate(nil) }
+        // De faux gestes du trackpad : rien n'est réglé ni lancé pour de vrai.
+        var keys: Double?
+        at(41.2) { [self] in model.pad.saving = false; keys = Keys.value; gesture(.begin(.right, at: 0.3)) }
+        for step in 1...30 { at(41.2 + Double(step) * 0.016) { [self] in gesture(.move(.right, by: Double(step) * 0.02, at: 0.3 + Double(step) * 0.016)) } }
+        at(41.8) { [self] in say("bord droit : \(halo.model.shown ? "visible" : "RIEN"), \(halo.model.level.map { "\($0.kind) \(Int(($0.value * 100).rounded())) %" } ?? "rien"), encoche \(model.face.rawValue)"); gesture(.move(.right, by: 0.5, at: 0.7)) }
+        at(41.9) { [self] in say("au bout, puis un peu en arrière : \(halo.model.level.map { "\(Int(($0.value * 100).rounded())) %" } ?? "rien")"); gesture(.end(.right)) }
+        at(43.4) { [self] in say("doigt levé : \(halo.model.shown ? "ENCORE LÀ" : "parti")"); gesture(.begin(.top, at: 0.4)); gesture(.move(.top, by: 0.2, at: 0.6)) }
+        at(43.7) { [self] in say("bord du haut : \(halo.model.level.map { "\($0.kind)" } ?? "rien"), encoche \(model.face.rawValue), verre \(halo.model.bare ? "laissé à l'encoche" : "EN DOUBLE")"); gesture(.end(.top)) }
+        at(45.4) { [self] in gesture(.tap(.topLeft)) }
+        at(45.7) { [self] in say("coin : \(halo.model.shown ? halo.model.name : "RIEN")") }
+        at(47.4) { [self] in say("ensuite : \(halo.model.shown ? "ENCORE LÀ" : "parti"), clavier \(abs((keys ?? 0) - (Keys.value ?? 0)) < 0.02 ? "inchangé" : "CHANGÉ"), vrai son \(before.0 == Sound.volume()?.value ? "inchangé" : "CHANGÉ")") }
+        at(47.5) { [self] in say("fin, clics \(panel.ignoresMouseEvents ? "traversent" : "reçus")"); NSApp.terminate(nil) }
     }
 }
 

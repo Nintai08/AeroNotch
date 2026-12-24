@@ -29,13 +29,16 @@ final class Claudes: ObservableObject {
         glance = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
         glance?.tolerance = 1
     }
+    /// Des Claude inventés, pour les photos : les vrais ne sont plus lus.
+    private var staged = false
+    func pretend(_ list: [Window]) { staged = true; windows = list; active = list.map(\.session).filter { $0.state != .idle }; opened = list.count }
     func look() {
-        guard !glancing else { return }
+        guard !glancing, !staged else { return }
         glancing = true
         queue.async { [weak self] in
             let all = Self.alive().map(\.0)
             DispatchQueue.main.async { MainActor.assumeIsolated {
-                guard let self else { return }
+                guard let self, !self.staged else { return }
                 self.glancing = false
                 let busy = Self.idle ? all.filter { $0.state != .idle } : []
                 if busy != self.active { self.active = busy }
@@ -63,7 +66,7 @@ final class Claudes: ObservableObject {
     func end() { timer?.invalidate(); timer = nil; last = nil }
 
     private func measure() {
-        guard !busy else { return }
+        guard !busy, !staged else { return }
         busy = true
         let before = last
         queue.async { [weak self] in
@@ -71,6 +74,7 @@ final class Claudes: ObservableObject {
             DispatchQueue.main.async { MainActor.assumeIsolated {
                 guard let self else { return }
                 self.busy = false
+                guard !self.staged else { return }
                 if self.timer != nil { self.last = (now, energy) }
                 let old = Dictionary(uniqueKeysWithValues: self.windows.map { ($0.id, $0.watts) })
                 let new = found.map { one -> Window in

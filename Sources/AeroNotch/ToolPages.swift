@@ -10,6 +10,7 @@ extension Page {
         case .batteries: Color(red: 0.50, green: 0.90, blue: 0.55)
         case .memory: Color(red: 0.48, green: 0.74, blue: 1)
         case .focus: Color(red: 0.76, green: 0.67, blue: 1)
+        case .shortcuts: Color(red: 0.98, green: 0.56, blue: 0.80)
         default: .white
         }
     }
@@ -21,6 +22,7 @@ extension Page {
         case .batteries: RGB(0.06, 0.23, 0.10)
         case .memory: RGB(0.05, 0.16, 0.33)
         case .focus: RGB(0.19, 0.13, 0.36)
+        case .shortcuts: RGB(0.28, 0.10, 0.21)
         case .claude: RGB(0.33, 0.16, 0.11)
         default: nil
         }
@@ -35,6 +37,7 @@ extension Page {
         case .batteries: "battery.75percent"
         case .memory: "memorychip.fill"
         case .focus: "moon.fill"
+        case .shortcuts: "hand.tap.fill"
         case .claude: "sparkle"
         }
     }
@@ -48,6 +51,7 @@ extension Page {
         case .batteries: "Batteries"
         case .memory: "Mémoire"
         case .focus: "Concentration"
+        case .shortcuts: "Raccourcis"
         case .claude: "Claude"
         }
     }
@@ -64,7 +68,7 @@ struct ToolsPage: View {
             let now = time.date.timeIntervalSince1970
             HStack(spacing: 0) { ForEach(Page.toolbox, id: \.self) { page in Tile(page: page, state: state(page, now)) { model.show(page) }.frame(maxWidth: .infinity) } }
         }
-        .padding(.horizontal, 16).padding(.top, 2).padding(.bottom, 12).frame(maxHeight: .infinity)
+        .padding(.horizontal, 7).padding(.top, 2).padding(.bottom, 12).frame(maxHeight: .infinity)
         .task { while !Task.isCancelled { gauges.glance(); try? await Task.sleep(for: .seconds(4)) } }
     }
 
@@ -95,7 +99,7 @@ struct ToolsPage: View {
                         if let ring = state.ring { Ring(part: ring, width: 2.6, color: color).padding(0.5) }
                         Image(systemName: page.symbol).font(.system(size: page == .batteries ? 14 : 16, weight: .semibold)).foregroundStyle(color)
                     }.frame(width: 42, height: 42)
-                    Text(state.text ?? page.name).font(.system(size: 10.5, weight: state.text == nil ? .medium : .semibold).monospacedDigit()).foregroundStyle(state.text == nil ? .white.opacity(over ? 1 : 0.78) : color).lineLimit(1).fixedSize()
+                    Text(state.text ?? page.name).font(.system(size: 10, weight: state.text == nil ? .medium : .semibold).monospacedDigit()).foregroundStyle(state.text == nil ? .white.opacity(over ? 1 : 0.78) : color).lineLimit(1).fixedSize()
                 }.frame(maxWidth: .infinity).contentShape(Rectangle())
             }
             .buttonStyle(Squeeze()).onHover { over = $0 }.animation(.easeOut(duration: 0.14), value: over)

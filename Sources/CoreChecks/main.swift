@@ -275,6 +275,52 @@ do {
     b.hide(); b.level(now: 70); check("masquée, elle ne revient pas pour ça", b.face(at: 70.5) == .idle)
 }
 
+// Les gestes du trackpad, joués par de faux doigts (120 images par seconde)
+do {
+    typealias E = Gestures.Event
+    /// Des touches et des glissés l'un après l'autre : d'où, vers où, combien de temps, et la pause avant.
+    func play(_ g: inout Gestures, _ steps: [(from: (Double, Double), to: (Double, Double), time: Double, wait: Double)], fingers: Int = 1, width: Double = 8) -> [E] {
+        var now = 10.0, out: [E] = []
+        for s in steps {
+            now += s.wait
+            let n = max(2, Int(s.time * 120))
+            for i in 0..<n { let p = Double(i) / Double(n - 1); out += g.frame((0..<fingers).map { Finger(id: Int32($0 + 1), x: s.from.0 + (s.to.0 - s.from.0) * p + Double($0) * 0.2, y: s.from.1 + (s.to.1 - s.from.1) * p, width: width) }, now: now + s.time * p) }
+            now += s.time
+            out += g.frame([], now: now)
+        }
+        return out
+    }
+    func tap(_ x: Double, _ y: Double, wait: Double = 0.12, time: Double = 0.08) -> (from: (Double, Double), to: (Double, Double), time: Double, wait: Double) { ((x, y), (x + 0.004, y), time, wait) }
+    var g = Gestures()
+    check("double touche dans chaque coin", play(&g, [tap(0.05, 0.95), tap(0.06, 0.93)]) == [.tap(.topLeft)] && play(&g, [tap(0.95, 0.95), tap(0.95, 0.95)]) == [.tap(.topRight)]
+        && play(&g, [tap(0.04, 0.06), tap(0.05, 0.06)]) == [.tap(.bottomLeft)] && play(&g, [tap(0.96, 0.05), tap(0.96, 0.05)]) == [.tap(.bottomRight)])
+    check("une seule touche ne fait rien", play(&g, [tap(0.05, 0.95)]).isEmpty); g = Gestures()
+    check("trop espacées, non plus", play(&g, [tap(0.05, 0.95), tap(0.05, 0.95, wait: 0.6)]).isEmpty); g = Gestures()
+    check("deux coins différents non plus", play(&g, [tap(0.05, 0.95), tap(0.95, 0.95)]).isEmpty); g = Gestures()
+    check("un doigt posé longtemps non plus", play(&g, [tap(0.05, 0.95, time: 0.5), tap(0.05, 0.95, time: 0.5)]).isEmpty)
+    check("au milieu, rien", play(&g, [tap(0.5, 0.5), tap(0.5, 0.5)]).isEmpty)
+    check("quatre touches font deux fois, pas trois", play(&g, Array(repeating: tap(0.05, 0.95), count: 4)) == [.tap(.topLeft), .tap(.topLeft)])
+    check("à deux doigts, c'est à macOS", play(&g, [tap(0.05, 0.95), tap(0.05, 0.95)], fingers: 2).isEmpty)
+
+    let up = play(&g, [((0.98, 0.2), (0.97, 0.9), 0.5, 1)])
+    var last = 0.0; for case .move(.right, let by, _) in up { last = by }
+    check("glisser vers le haut sur le bord droit", up.first.map { if case .begin(.right, _) = $0 { true } else { false } } == true && up.last == .end(.right) && last > 0.7 && last < 0.86)
+    let down = play(&g, [((0.02, 0.8), (0.02, 0.3), 0.4, 1)]); var low = 0.0; for case .move(.left, let by, _) in down { low = by }
+    check("vers le bas sur le bord gauche", low < -0.45 && down.last == .end(.left))
+    let flat = play(&g, [((0.3, 0.97), (0.7, 0.96), 0.4, 1)]); check("le long du haut", flat.last == .end(.top))
+    check("traverser le bord ne règle rien", play(&g, [((0.02, 0.5), (0.5, 0.55), 0.3, 1)]).isEmpty)
+    check("partir du milieu vers le bord non plus", play(&g, [((0.6, 0.3), (0.99, 0.9), 0.4, 1)]).isEmpty)
+    check("faire défiler au bord non plus", play(&g, [((0.78, 0.3), (0.78, 0.9), 0.4, 1)], fingers: 2).isEmpty)
+    check("une paume non plus", play(&g, [((0.98, 0.2), (0.98, 0.9), 0.5, 1)], width: 24).isEmpty)
+    // Partir d'un coin en longeant le bord, c'est un glissé, pas une touche.
+    check("un glissé peut partir d'un coin", play(&g, [((0.98, 0.04), (0.98, 0.8), 0.4, 1)]).last == .end(.right))
+    g.live = [.topLeft]
+    check("un endroit sans action reste tranquille", play(&g, [((0.98, 0.2), (0.98, 0.9), 0.5, 1), tap(0.95, 0.95), tap(0.95, 0.95)]).isEmpty && play(&g, [tap(0.05, 0.95), tap(0.05, 0.95)]) == [.tap(.topLeft)])
+    g = Gestures(); _ = g.frame([Finger(x: 0.98, y: 0.3)], now: 0); _ = g.frame([Finger(x: 0.98, y: 0.5)], now: 0.1)
+    check("un clic arrête le glissé", g.cancel() == [.end(.right)] && g.frame([Finger(x: 0.98, y: 0.7)], now: 0.2).isEmpty && g.frame([], now: 0.3).isEmpty)
+    g = Gestures(); _ = play(&g, [tap(0.05, 0.95)]); _ = g.cancel(); check("un double clic appuyé n'est pas une double touche", play(&g, [tap(0.05, 0.95, wait: 0.05)]).isEmpty)
+}
+
 // Outils
 do {
     var s = Stopwatch(now: 100)

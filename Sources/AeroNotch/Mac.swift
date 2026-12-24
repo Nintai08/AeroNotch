@@ -374,6 +374,14 @@ enum Screen {
         return false
     }
 
+    /// Un jeu en plein écran : le trackpad est à lui. Une vidéo dans un navigateur ou un lecteur ne compte pas.
+    static func gaming() -> Bool {
+        guard let screen = notched ?? NSScreen.main, covered(screen) else { return false }
+        let players = ["com.apple.Safari", "com.google.Chrome", "org.mozilla.firefox", "company.thebrowser", "com.brave.Browser", "com.microsoft.edgemac", "com.apple.QuickTimePlayerX", "com.apple.TV", "org.videolan.vlc", "com.colliderli.iina"]
+        let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
+        return !(players.contains { id.hasPrefix($0) } && playsVideo())
+    }
+
     /// L'app devant empêche l'écran de s'éteindre : elle passe une vidéo.
     static func playsVideo() -> Bool {
         guard let front = NSWorkspace.shared.frontmostApplication, let id = front.bundleIdentifier else { return false }

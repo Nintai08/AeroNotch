@@ -16,11 +16,11 @@ public enum Face: String, Equatable, Sendable, CaseIterable {
 
 /// Les pages du panneau ouvert.
 public enum Page: String, Equatable, Sendable, CaseIterable {
-    case music, files, tools, timer, stopwatch, batteries, memory, focus, claude
+    case music, files, tools, timer, stopwatch, batteries, memory, focus, shortcuts, claude
     /// Les onglets de gauche. Claude a son bouton à droite, et seulement quand il tourne.
     public static let tabs: [Page] = [.music, .files, .tools]
     /// Ce que contient le petit menu des outils.
-    public static let toolbox: [Page] = [.timer, .stopwatch, .batteries, .memory, .focus]
+    public static let toolbox: [Page] = [.timer, .stopwatch, .batteries, .memory, .focus, .shortcuts]
     /// L'onglet allumé quand cette page est ouverte.
     public var tab: Page { Self.toolbox.contains(self) ? .tools : self }
 }
@@ -161,6 +161,7 @@ public struct Metrics: Equatable, Sendable {
             case .batteries: return Box(width: Self.openWidth, height: bar + 116, radius: 34)
             case .memory: return Box(width: Self.openWidth, height: bar + 128, radius: 34)
             case .focus: return Box(width: Self.openWidth, height: bar + (c.focus ? 96 : 138), radius: 34)
+            case .shortcuts: return Box(width: Self.openWidth, height: bar + 176, radius: 34)
             // Au-delà de quatre, la liste défile.
             case .claude: return Box(width: Self.openWidth, height: bar + 58 + 46 * Double(min(4, max(1, c.claudes))) + 12, radius: 34)
             }

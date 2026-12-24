@@ -1,11 +1,13 @@
 #!/bin/bash
-# Construit « Aero Notch.app » (sans Xcode) et le signe avec le certificat local.
+# Construit « Aero Notch.app » (sans Xcode) et le signe avec le certificat local, ou sans certificat s'il manque.
 #   ./build.sh            → version rapide à compiler, pour les essais, dans ./build/
 #   ./build.sh --install  → version finale : vérifications, installation dans /Applications, lancement
 set -euo pipefail
 cd "$(dirname "$0")"
-APP_NAME="Aero Notch"; BUNDLE_ID="fr.alexismarx.aeronotch"; VERSION="0.7.4"
-IDENTITY="Nuuki Cyril Local Signing"; OUT="build/$APP_NAME.app"
+APP_NAME="Aero Notch"; BUNDLE_ID="fr.alexismarx.aeronotch"; VERSION="0.8.0"
+IDENTITY="${IDENTITY:-Nuuki Cyril Local Signing}"; OUT="build/$APP_NAME.app"
+# Sans certificat, l'app marche aussi, mais macOS redemande les autorisations après chaque nouvelle version.
+security find-identity -p codesigning | grep -qF "$IDENTITY" || IDENTITY="-"
 CONFIG=debug; [ "${1:-}" = "--install" ] && CONFIG=release
 
 # Les vérifications et l'app se compilent en même temps, chacune dans son dossier.

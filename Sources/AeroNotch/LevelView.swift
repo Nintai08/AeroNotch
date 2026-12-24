@@ -1,6 +1,29 @@
 import SwiftUI
 import NotchCore
 
+extension Level {
+    var rgb: RGB {
+        switch kind {
+        case .brightness: RGB(1, 0.86, 0.46)
+        case .keyboard: RGB(0.60, 0.88, 1)
+        case .volume: ears && value >= Ears.loud - 0.001 ? RGB(1, 0.62, 0.26) : RGB(1, 1, 1)
+        }
+    }
+    var color: Color { muted ? .white.opacity(0.35) : Color(rgb) }
+}
+struct LevelIcon: View {
+    let level: Level
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        let light = level.kind != .volume
+        Image(systemName: level.symbol, variableValue: light || level.symbol != "speaker.wave.3.fill" ? 1 : level.value)
+            .font(.system(size: 14, weight: .semibold)).foregroundStyle(level.color)
+            // Le soleil grandit et tourne avec la lumière.
+            .scaleEffect(light ? 0.78 + 0.34 * level.value : 1).rotationEffect(.degrees(level.kind == .brightness && !still ? 120 * level.value : 0))
+            .contentTransition(.symbolEffect(.replace))
+    }
+}
+
 /// La barre de volume ou de luminosité, sous l'encoche.
 struct LevelView: View {
     let level: Level
@@ -8,20 +31,11 @@ struct LevelView: View {
     var slide: (Double?) -> Void = { _ in }
     @State private var over = false
     @Environment(\.accessibilityReduceMotion) private var still
-    private var sun: Bool { level.kind == .brightness }
-    private var color: Color {
-        if level.muted { return .white.opacity(0.35) }
-        if sun { return Color(red: 1, green: 0.86, blue: 0.46) }
-        return level.ears && level.value >= Ears.loud - 0.001 ? Color(red: 1, green: 0.62, blue: 0.26) : .white
-    }
+    private var color: Color { level.color }
 
     var body: some View {
         HStack(spacing: 11) {
-            Image(systemName: level.symbol, variableValue: sun || level.symbol != "speaker.wave.3.fill" ? 1 : level.value)
-                .font(.system(size: 14, weight: .semibold)).foregroundStyle(color)
-                // Le soleil grandit et tourne avec la lumière.
-                .scaleEffect(sun ? 0.78 + 0.34 * level.value : 1).rotationEffect(.degrees(sun && !still ? 120 * level.value : 0))
-                .contentTransition(.symbolEffect(.replace)).frame(width: 24)
+            LevelIcon(level: level).frame(width: 24)
             GeometryReader { space in
                 let width = max(level.value > 0.001 ? 7 : 0, space.size.width * level.value)
                 ZStack(alignment: .leading) {
@@ -48,7 +62,7 @@ struct LevelView: View {
         .animation(still ? nil : sliding ? .linear(duration: 0.05) : .spring(duration: 0.26, bounce: 0.12), value: level)
         .animation(still ? nil : .spring(duration: 0.28, bounce: 0.3), value: sliding).animation(.easeOut(duration: 0.14), value: over)
         .padding(.leading, 15).padding(.trailing, 18)
-        .accessibilityElement(children: .ignore).accessibilityLabel("\(sun ? "Luminosité" : level.muted ? "Son coupé" : "Volume") \(Int((level.value * 100).rounded())) %")
+        .accessibilityElement(children: .ignore).accessibilityLabel("\(level.kind == .brightness ? "Luminosité" : level.kind == .keyboard ? "Lumière du clavier" : level.muted ? "Son coupé" : "Volume") \(Int((level.value * 100).rounded())) %")
         .accessibilityAdjustableAction { way in slide(min(1, max(0, level.value + (way == .increment ? 0.0625 : -0.0625)))); slide(nil) }
     }
 }

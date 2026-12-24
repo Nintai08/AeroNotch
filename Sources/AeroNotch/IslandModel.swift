@@ -25,6 +25,7 @@ final class IslandModel: ObservableObject {
     @Published var dropSide: Landing.Side?
     @Published var shelfFull = false
     let shelf = Shelf()
+    let pad = PadModel()
     let claudes = Claudes()
     @Published var claudeCount = 0
     @Published var stopwatch: Stopwatch?
