@@ -6,6 +6,7 @@
 ./faire.sh                       # le film complet, dans build/trailer
 ./faire.sh /tmp/essai 720 10     # un brouillon rapide
 node filmer.js /tmp/vues --images 12.5,44   # quelques images seulement
+node filmer.js /tmp/essai --bouge            # seulement les passages rapides, avec leur flou
 ```
 
 | Fichier | Rôle |

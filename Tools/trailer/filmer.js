@@ -1,6 +1,7 @@
 // Filme la page image par image.
-//   node filmer.js <dossier de sortie> [--taille 1440] [--ips 60] [--de 0] [--a 67] [--images 12.5,20] [--net]
+//   node filmer.js <dossier de sortie> [--taille 1440] [--ips 60] [--de 0] [--a 67] [--images 12.5,20] [--net] [--bouge]
 // Quand la caméra bouge vite, chaque image est la moyenne de plusieurs prises : c'est le flou d'un vrai obturateur (--net s'en passe).
+// --bouge ne refait que les morceaux qui contiennent un mouvement rapide.
 // Sans --images : écrit image.mp4 (muet) et reperes.json (les instants des bruitages, pour musique.js).
 const { chromium } = require('playwright'), { spawn, execFileSync } = require('child_process'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 const out = process.argv[2], opt = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; };
@@ -28,12 +29,12 @@ async function open(browser) {
   const cdp = await page.context().newCDPSession(page);
   const take = async (t, format = 'png') => { await page.evaluate(t => new Promise(r => { seek(t); requestAnimationFrame(() => r()); }), t); return Buffer.from((await cdp.send('Page.captureScreenshot', { format, optimizeForSpeed: true, clip: { x: 0, y: 0, width: 1920, height: 1080, scale }, ...(format === 'jpeg' ? { quality: 92 } : {}) })).data, 'base64'); };
   const shot = async t => {
-    const moved = sharp ? 0 : await page.evaluate(([t, o]) => motion(t, o), [t, OPEN]), n = moved < 5 ? 1 : Math.min(16, Math.max(4, Math.ceil(moved / 8)));
+    const [moved, open] = sharp ? [0, 0] : await page.evaluate(([t, o]) => motion(t, o), [t, OPEN]), n = moved < 3 ? 1 : Math.min(36, Math.max(5, Math.ceil(moved / 3)));
     if (n === 1) return take(t);
-    let sum, size; for (let i = 0; i < n; i++) { const p = pixels(await take(t + OPEN * i / (n - 1))); sum ??= new Float32Array(p.rgb.length); size = p; for (let j = 0; j < sum.length; j++) sum[j] += LIGHT[p.rgb[j]]; }
+    let sum, size; for (let i = 0; i < n; i++) { const p = pixels(await take(t + open * i / (n - 1))); sum ??= new Float32Array(p.rgb.length); size = p; for (let j = 0; j < sum.length; j++) sum[j] += LIGHT[p.rgb[j]]; }
     const rgb = Buffer.allocUnsafe(sum.length); for (let j = 0; j < sum.length; j++) rgb[j] = CODE[(sum[j] / n * 4095 + .5) | 0]; return png(size.w, size.h, rgb);
   };
-  return { cues, duration, take, shot };
+  return { page, cues, duration, take, shot };
 }
 (async () => {
   fs.mkdirSync(out, { recursive: true });
@@ -43,7 +44,7 @@ async function open(browser) {
   if (stills) { for (const s of stills.split(',')) fs.writeFileSync(path.join(out, `t${(+s).toFixed(2).padStart(5, '0')}.jpg`), await pages[0].take(+s, 'jpeg')); }
   else {
     // Chaque navigateur filme un morceau ; les morceaux sont ensuite collés.
-    const to = +opt('a', pages[0].duration), total = Math.round((to - from) * fps), part = 40, jobs = Array.from({ length: Math.ceil(total / part) }, (_, i) => i), start = Date.now(); let done = 0;
+    const to = +opt('a', pages[0].duration), total = Math.round((to - from) * fps), part = 40, moving = process.argv.includes('--bouge') && await pages[0].page.evaluate(([from, fps, total, part, o]) => { const s = new Set(); for (let i = 0; i < total; i++) if (motion(from + i / fps, o)[0] >= 3) s.add(Math.floor(i / part)); return [...s]; }, [from, fps, total, part, OPEN]), jobs = moving || Array.from({ length: Math.ceil(total / part) }, (_, i) => i), start = Date.now(); let done = 0;
     fs.mkdirSync(path.join(out, 'morceaux'), { recursive: true });
     await Promise.all(pages.map(async p => { for (let j; (j = jobs.shift()) !== undefined;) {
       const name = path.join(out, 'morceaux', String(j).padStart(4, '0') + '.mp4'), n = Math.min(part, total - j * part);
@@ -51,6 +52,7 @@ async function open(browser) {
       for (let i = 0; i < n; i++) { const png = await p.shot(from + (j * part + i) / fps); if (!ff.stdin.write(png)) await new Promise(r => ff.stdin.once('drain', r)); done++; }
       ff.stdin.end(); await new Promise(r => ff.on('close', r)); if (!(j % 6) || done === total) console.log(`${done}/${total}  ${((Date.now() - start) / 1000).toFixed(0)} s`);
     } }));
+    if (moving) { await Promise.all(browsers.map(b => b.close())); return; }
     fs.writeFileSync(path.join(out, 'liste.txt'), fs.readdirSync(path.join(out, 'morceaux')).sort().map(f => `file 'morceaux/${f}'`).join('\n'));
     execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'concat', '-i', path.join(out, 'liste.txt'), '-c', 'copy', path.join(out, 'image.mp4')], { stdio: 'inherit' });
   }

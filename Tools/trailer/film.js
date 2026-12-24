@@ -220,10 +220,14 @@ const paths = [   // [instant, x, y] ; la souris va de l'un à l'autre
   [[16.6, 190, 210], [17.05, 40, 26], [17.6, 60, 60], [18.35, 48, 166], [18.9, 48, 167], [19.7, 150, 250]],
   [[40.0, 300, 330], [40.8, 60, 92], [41.6, 12, 116], [42.0, -20, 124], [42.5, -116, 150], [42.75, -112, 152], [43.65, -96, 150], [44.0, -94, 152], [44.9, -60, 214], [45.8, -40, 150], [46.3, -38, 151], [47.3, 120, 262]],
   [[65.1, 190, 190], [65.85, 147, 62], [66.3, 148, 64], [67.4, 148, 64], [67.7, 149, 65], [68, 200, 160]]];
+const pathAt = t => paths.find(p => t >= p[0][0] && t <= p.at(-1)[0]);
+function pointerAt(t) {
+  const p = pathAt(t); if (!p) return null; const i = Math.max(1, p.findIndex(k => k[0] >= t)), [ta, ax, ay] = p[i - 1], [tb, bx, by] = p[i], k = inOut((t - ta) / (tb - ta));
+  return [mix(ax, bx, k), mix(ay, by, k) - 14 * Math.sin(Math.PI * k) * (Math.hypot(bx - ax, by - ay) > 90 ? 1 : 0)];
+}
 function drawPointer(t) {
-  const p = paths.find(p => t >= p[0][0] && t <= p.at(-1)[0]); pointer.style.display = p ? 'block' : 'none'; if (!p) return;
-  const i = Math.max(1, p.findIndex(k => k[0] >= t)), [ta, ax, ay] = p[i - 1], [tb, bx, by] = p[i], k = inOut((t - ta) / (tb - ta));
-  pointer.style.left = mix(ax, bx, k) + 'px'; pointer.style.top = mix(ay, by, k) - 14 * Math.sin(Math.PI * k) * (Math.hypot(bx - ax, by - ay) > 90 ? 1 : 0) + 'px'; pointer.style.opacity = ease(t, p[0][0], p[0][0] + .2) * (1 - ease(t, p.at(-1)[0] - .25, p.at(-1)[0]));
+  const p = pathAt(t); pointer.style.display = p ? 'block' : 'none'; if (!p) return; const [x, y] = pointerAt(t);
+  pointer.style.left = x + 'px'; pointer.style.top = y + 'px'; pointer.style.opacity = ease(t, p[0][0], p[0][0] + .2) * (1 - ease(t, p.at(-1)[0] - .25, p.at(-1)[0]));
   const hold = pointer.querySelector('.carried'), g = p === paths[1] ? 1 - ease(t, 41.68, 41.8) : 0; hold.style.opacity = g; hold.style.display = g > .01 ? '' : 'none'; hold.style.transform = `rotate(${mix(-7, 0, ease(t, 40.2, 41.3))}deg)`;
   const click = Math.max(...[18.5, 42.6, 43.85, 46.0, 65.95, 67.6].map(c => ease(t, c - .07, c) * (1 - ease(t, c + .02, c + .16)))); pointer.querySelector('.arrow').style.transform = `scale(${1 - .16 * click})`;
 }
@@ -355,11 +359,13 @@ function view(T) {
   return v;
 }
 /// De combien l'image bouge pendant que l'obturateur est ouvert, en points : au-delà de quelques-uns, filmer.js floute.
-const CUTS = [8, 34.001, 34.751, 37.001, 48.001, 58.001, 68.001, 74.25, 87.3, 92, 20, 26, 40].map(played);
+const CUTS = [34.001, 34.751, 37.001, 48.001, 58.001, 68.001, 74.25, 87.3, 87.4, 92].map(played).concat([...WHIPS, ...PUNCHES].map(([b]) => b * BEAT));
+// L'obturateur se ferme juste avant une coupe : deux plans ne se mélangent jamais. Rend [mouvement, durée d'ouverture].
 function motion(T, open) {
-  const t = scene(T); if (isBlack(t)) return 0;
-  const a = view(T), b = view(T + open); if (CUTS.some(c => c > T - .0005 && c < T + open + .0005)) return 0;
-  return Math.hypot((b.x - a.x) * a.s, (b.y - a.y) * a.s) + Math.abs(b.yaw - a.yaw) * 420 + Math.abs(b.pitch - a.pitch) * 420 + Math.abs(Math.log(b.s / a.s)) * 700;
+  const t = scene(T), cut = Math.min(...CUTS.filter(c => c > T)); if (cut < T + open) open = Math.max(0, cut - T - 1e-5); if (isBlack(t)) return [0, open];
+  const a = view(T), b = view(T + open);
+  const p = pointerAt(t), q = pointerAt(scene(T + open)), hand = p && q && pathAt(t) === pathAt(scene(T + open)) ? Math.hypot(q[0] - p[0], q[1] - p[1]) * a.s : 0;
+  return [hand + Math.hypot((b.x - a.x) * a.s, (b.y - a.y) * a.s) + Math.abs(b.yaw - a.yaw) * 420 + Math.abs(b.pitch - a.pitch) * 420 + Math.abs(Math.log(b.s / a.s)) * 700, open];
 }
 const isBlack = t => (t >= 74.25 && t < 87.3) || t >= 92;
 function seek(T) {
