@@ -32,6 +32,7 @@ L'interface est **recréée** d'après le code Swift, pas filmée : si l'app cha
 ```bash
 verre/faire.sh                                                                    # dans build/trailer-verre
 node filmer.js /tmp/vues --page verre/index.html --cadre 804 --images 7.7,10.6    # quelques images seulement
+verre/vitrine.sh                                                                  # les images animées du README, tirées du film
 ```
 
 | Fichier | Rôle |
@@ -41,6 +42,7 @@ node filmer.js /tmp/vues --page verre/index.html --cadre 804 --images 7.7,10.6  
 | `verre/optique.js` | l'objectif : obturateur, profondeur de champ, halo, traînées anamorphiques, vignettage, grain |
 | `verre/film.js` | le découpage : `CUT` donne l'instant de chaque plan, `PLANS` et `SHOTS` les caméras |
 | `verre/son.js` | la bande-son, montée à partir de vrais enregistrements |
+| `verre/vitrine.sh`, `verre/affiche.js` | les boucles, l'affiche et l'aperçu de la page d'accueil du dépôt (`docs/images/film*.webp`, `apercu.jpg`) |
 | `verre/sons.txt`, `verre/SONS.md` | la liste des enregistrements, leurs auteurs, leurs licences, et **la ligne de crédits à joindre au film quand il est publié** |
 
 La goutte et les ondes du fond sont une liberté du film : l'app utilise le Liquid Glass de macOS, elle ne goutte pas.
