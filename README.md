@@ -8,7 +8,7 @@
 
 <a href="https://github.com/Nintai08/AeroNotch/releases/latest/download/Aero-Notch.dmg"><img src="docs/images/telecharger.png" width="360" alt="Télécharger Aero Notch pour Mac"></a>
 
-[![Version](https://img.shields.io/badge/version-0.8.1-3b82f6)](https://github.com/Nintai08/AeroNotch/releases/latest)
+[![Version](https://img.shields.io/badge/version-0.9.3-3b82f6)](https://github.com/Nintai08/AeroNotch/releases/latest)
 ![macOS](https://img.shields.io/badge/macOS-26%2B-111111)
 ![Swift](https://img.shields.io/badge/Swift-6.2-f05138)
 [![Licence](https://img.shields.io/badge/licence-MIT%20%2B%20Commons%20Clause-8b5cf6)](docs/CONDITIONS.md)
@@ -37,6 +37,9 @@
 
 | Version | Contenu | Téléchargement |
 |---|---|---|
+| 0.9.1 | Page des raccourcis plus grande | [Aero-Notch.dmg](https://github.com/Nintai08/AeroNotch/releases/download/v0.9.1/Aero-Notch.dmg) |
+| 0.9.0 | Lueur du micro et 74 actions | [Aero-Notch.dmg](https://github.com/Nintai08/AeroNotch/releases/download/v0.9.0/Aero-Notch.dmg) |
+| 0.8.1 | Installeur et licence | [Aero-Notch.dmg](https://github.com/Nintai08/AeroNotch/releases/download/v0.8.1/Aero-Notch.dmg) |
 | 0.8.0 | Raccourcis du trackpad | [Aero-Notch-0.8.0.zip](https://github.com/Nintai08/AeroNotch/releases/download/v0.8.0/Aero-Notch-0.8.0.zip) |
 | 0.7.4 | Menu d'outils, avant les raccourcis | [Aero-Notch-0.7.4.zip](https://github.com/Nintai08/AeroNotch/releases/download/v0.7.4/Aero-Notch-0.7.4.zip) |
 | 0.6.1 | Avant le menu d'outils | [Aero-Notch-0.6.1.zip](https://github.com/Nintai08/AeroNotch/releases/download/v0.6.1/Aero-Notch-0.6.1.zip) |
@@ -74,13 +77,19 @@ Les notifications s'affichent dans l'encoche au lieu du coin de l'écran. Celles
 
 ### Raccourcis du trackpad
 
-Une **double touche dans un coin** lance une action : Mission Control, capture, verrouillage, ou n'importe quel raccourci de l'app Raccourcis. Un **doigt glissé le long d'un bord** règle le volume, l'écran ou la lumière du clavier. L'effet sort du bord de l'écran, là où le geste a eu lieu.
+**Deux ou trois touches dans un coin**, ou deux contre un bord, lancent une action parmi 75 : aimer le morceau en cours, ranger une fenêtre, prendre une capture, copier un texte vu à l'écran, couper le micro… ou une app, ou un raccourci de l'app Raccourcis. Un **doigt glissé le long d'un bord** règle le volume, l'écran, la lumière du clavier, le morceau ou le micro. L'effet sort du bord de l'écran, là où le geste a eu lieu.
 
 <img src="docs/images/raccourcis.jpg" alt="Page de réglage des coins et des bords du trackpad">
 
 | Glisser sur un bord | Double touche dans un coin |
 |---|---|
 | <img src="docs/images/bord.jpg" width="330" alt="Barre de volume qui sort du bord droit de l'écran"> | <img src="docs/images/coin.jpg" width="420" alt="Mission Control annoncé dans le coin de l'écran"> |
+
+### Micro coupé
+
+Tant que le micro est coupé, une lueur rouge très fine reste en bas de l'écran.
+
+<img src="docs/images/micro.jpg" alt="Lueur rouge, fine et douce, tout en bas de l'écran">
 
 ### Outils
 
@@ -106,7 +115,7 @@ Une animation pour chaque chargeur, casque, disque, écran, clavier, souris ou m
 
 ### Claude Code
 
-Si des sessions Claude Code tournent dans des terminaux, un bouton montre combien sont ouvertes, lesquelles travaillent ou attendent une réponse, et ce qu'elles consomment. Un clic amène à la bonne fenêtre.
+Si des sessions Claude Code tournent dans des terminaux, un bouton montre combien travaillent. Sa page dit lesquelles travaillent ou attendent une réponse, et ce qu'elles consomment. Un clic amène à la bonne fenêtre ; le carré rouge arrête le travail en cours sans rien fermer.
 
 <img src="docs/images/claude.jpg" width="640" alt="Trois sessions Claude Code, leur mémoire et leur énergie">
 
@@ -130,7 +139,7 @@ Toutes sont facultatives. Sans elles, seules les fonctions concernées manquent.
 |---|---|
 | Accessibilité | Lire les notifications qui arrivent, prendre les touches de volume et de luminosité |
 | Localisation | Connaître le nom du Wi-Fi : macOS ne le donne qu'ainsi. La position n'est jamais demandée |
-| Automatisation (Notes, Terminal) | Ranger une note dans Notes, montrer la fenêtre d'une session Claude Code |
+| Automatisation (Notes, Terminal, Musique) | Ranger une note dans Notes, montrer ou arrêter une session Claude Code, aimer un morceau dans Musique |
 
 ## Confidentialité
 
@@ -146,7 +155,7 @@ Toutes sont facultatives. Sans elles, seules les fonctions concernées manquent.
 - **Notifications de l'iPhone.** L'app sait les afficher, mais elles dépendent de la recopie de l'iPhone, qu'Apple ne propose pas dans l'Union européenne.
 - **Notifications coupées.** Une app sans notifications dans Réglages Système n'apparaît pas non plus dans l'encoche.
 - **Matériel.** Développée et essayée sur un seul Mac, un MacBook Air M3 sous macOS 26.5.
-- **Gestes du trackpad.** Arrivés avec la 0.8.0 : vérifiés avec des gestes simulés, leur sensibilité peut encore changer.
+- **Gestes du trackpad.** Arrivés avec la 0.8.0, complétés par la 0.9.0 : vérifiés avec des gestes simulés, leur sensibilité peut encore changer.
 - **Langue.** L'interface n'existe qu'en français.
 
 ## Organisation du dépôt
@@ -154,7 +163,7 @@ Toutes sont facultatives. Sans elles, seules les fonctions concernées manquent.
 ```
 Sources/NotchCore     Les règles : quoi montrer, quand, à quelle taille. Sans écran ni horloge.
 Sources/AeroNotch     L'app : fenêtres, vues, lecture du système.
-Sources/CoreChecks    279 vérifications des règles, lancées à chaque compilation.
+Sources/CoreChecks    295 vérifications des règles, lancées à chaque compilation.
 Assistant/            Petite bibliothèque qui lit le morceau en cours.
 Tools/                Installeur, logo et images de la documentation, générés par du code.
 docs/                 Guide, conditions d'utilisation, architecture, images.

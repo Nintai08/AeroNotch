@@ -14,7 +14,8 @@ public struct ClaudeSession: Equatable, Sendable {
               (json["kind"] as? String ?? "interactive") == "interactive" else { return nil }
         func moment(_ key: String) -> Double { ((json[key] as? NSNumber)?.doubleValue ?? 0) / 1000 }
         let status = (json["status"] as? String ?? "").lowercased()
-        let state: State = ["busy", "shell"].contains(status) ? .working : status.contains("wait") || status.contains("input") ? .waiting : .idle
+        // « shell » : il a fini, seule une commande tourne encore derrière lui. Ce n'est pas travailler.
+        let state: State = status == "busy" ? .working : status.contains("wait") || status.contains("input") ? .waiting : .idle
         // Pendant le travail, l'état est réécrit souvent : c'est la demande qui compte.
         let changed = max(moment("statusUpdatedAt"), moment("startedAt")), asked = moment("promptedAt")
         var name = (json["name"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)

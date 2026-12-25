@@ -38,7 +38,7 @@ final class Island {
         makePanel()
         place()
         wire()
-        player.start(); battery.start(); sound.start(); devices.start(); strip.start()
+        player.start(); battery.start(); sound.start(); devices.start(); strip.start(); Recents.shared.start()
         if forced == nil { vitals.start(); levels.start(); startGestures(); wifi.start(ask: Bundle.main.bundlePath.hasPrefix("/Applications/")) }
         // Une version d'essai ne demande pas l'autorisation : c'est l'app installée qui en a besoin.
         if forced == nil || forced == .message { banners.start(ask: Bundle.main.bundlePath.hasPrefix("/Applications/")) }
@@ -46,7 +46,7 @@ final class Island {
         monitors = [NSEvent.addGlobalMonitorForEvents(matching: events) { [weak self] event in MainActor.assumeIsolated { self?.follow(event.type); self?.mouse() } },
                     NSEvent.addLocalMonitorForEvents(matching: events) { [weak self] event in MainActor.assumeIsolated { self?.mouse() }; return event }].compactMap { $0 }
         resumeTimer()
-        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.place() } }
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.place(); self?.glow.replace() } }
         for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification] {
             NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.refresh() } }
         }
@@ -94,6 +94,7 @@ final class Island {
         if let screen = Screen.notched { brain.covered = Screen.covered(screen) }
         brain.watching = brain.track?.playing == true && Spaces.isFullScreen(Spaces.current) && Screen.playsVideo()
         banners.accepting = brain.acceptsMessages
+        updateGlow()
         let face = forced ?? brain.face(at: now)
         if face != model.face {
             let old = model.face
@@ -200,6 +201,8 @@ final class Island {
         strip.mouse(point)
         panel.ignoresMouseEvents = !(inside && model.face != .idle)
         guard !brain.dropping else { return }
+        // Ouverte par un geste : elle ne se referme pas avant qu'on soit venu dessus.
+        if pinned != nil { if inside { pinned?.cancel(); pinned = nil } else { return } }
         if model.face == .level, forced == nil { return overBar(inside, point) }
         guard inside != (brain.hovering || brain.holding || brain.gripping), !menuShown, forced == nil else { dwell?.cancel(); dwell = nil; return }
         if dwell != nil { if dwellInside == inside { return }; dwell?.cancel() }
@@ -325,6 +328,14 @@ final class Island {
         wifi.free = { [weak self] in guard let self else { return false }; return !self.brain.hidden && !self.brain.covered }
         wifi.onArrival = { [weak self] notice, act in self?.alertAction = (notice.id, act); self?.arrive(notice) }
         wifi.onDetail = { [weak self] in self?.detail($0, $2, hold: $1) }
+        sound.onMic = { [weak self] muted in
+            guard let self, !self.staged else { return }
+            withAnimation(.easeOut(duration: 0.2)) { self.model.muted = muted }
+            self.updateGlow()
+        }
+        levels.track = { [weak self] in self?.model.track }
+        levels.seek = { [player] in player.seek($0) }
+        model.claudes.onShow = { [weak self] in self?.pinned?.cancel(); self?.pinned = nil; self?.close() }
         sound.onOutput = { [weak self] in self?.devices.wireless($0, .audio) }
         vitals.free = { [weak self] in guard let self else { return false }; return self.brain.acceptsMessages && !self.brain.watching && !self.lineBusy }
         vitals.playing = { [weak self] in self?.model.track?.playing == true ? self?.model.track?.app : nil }
@@ -401,17 +412,19 @@ final class Island {
 
     func gesture(_ event: Gestures.Event) {
         switch event {
-        case .tap(let zone):
-            let act = model.pad.act(zone)
+        case .tap(let zone), .triple(let zone):
+            var place = Place(zone, .twice)
+            if case .triple = event { place = Place(zone, .thrice) }
+            let act = model.pad.act(place)
             guard act != .none, levels.dry || !Screen.gaming() else { return }
-            light(zone)
+            light(place)
             NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
             halo.show(act, in: zone)
             if !levels.dry { perform(act, zone) }
         case .begin(let zone, let at):
             // Un bouton tenu enfoncé : on sélectionne ou on déplace quelque chose.
-            guard levels.dry || (NSEvent.pressedMouseButtons == 0 && !Screen.gaming()), let kind = model.pad.act(zone).kind, let level = levels.now(kind) else { return }
-            light(zone, stay: true)
+            guard levels.dry || (NSEvent.pressedMouseButtons == 0 && !Screen.gaming()), let kind = model.pad.act(Place(zone, .slide)).kind, let level = levels.now(kind) else { return }
+            light(Place(zone, .slide), stay: true)
             if !levels.dry { Pointer.hold() }
             // En haut, la barre de l'encoche est déjà au bon endroit.
             let notch = zone == .top && levels.free() && Screen.notched.map { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } == true
@@ -441,9 +454,9 @@ final class Island {
         if m.notch { levels.onLevel(level) }
     }
     /// L'endroit s'allume aussi sur la page des raccourcis, qui passe à ses réglages.
-    private func light(_ zone: Zone?, stay: Bool = false) {
+    private func light(_ place: Place?, stay: Bool = false) {
         unlit?.cancel()
-        if let zone { model.pad.lit = zone; if model.face == .open, model.page == .shortcuts { withAnimation(.spring(duration: 0.3, bounce: 0.25)) { model.pad.zone = zone } } }
+        if let place { model.pad.lit = place.zone; if model.face == .open, model.page == .shortcuts { withAnimation(.spring(duration: 0.3, bounce: 0.25)) { model.pad.look(at: place) } } }
         guard !stay else { return }
         let work = DispatchWorkItem { [weak self] in self?.model.pad.lit = nil }
         unlit = work
@@ -451,33 +464,151 @@ final class Island {
     }
     private func perform(_ act: Act, _ zone: Zone) {
         func later(_ run: @escaping @MainActor () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { MainActor.assumeIsolated(run) } }
+        /// Ce qui vient d'être fait, quand le nom de l'action ne le dit pas.
+        func say(_ name: String, _ symbol: String? = nil, _ color: RGB? = nil) { halo.show(act, name: name, symbol: symbol, color: color, in: zone) }
+        func turned(_ now: Bool?, _ on: String, _ off: String, _ symbols: (String, String)? = nil) { say(now == nil ? "Impossible sur ce Mac" : now! ? on : off, now == nil ? "exclamationmark.triangle.fill" : symbols.map { now! ? $0.0 : $0.1 }) }
+        func key(_ id: Int, _ code: Int, _ flags: CGEventFlags) { if !Run.hotkey(id, code: code, flags: flags) { say("Éteint dans Réglages › Clavier", "keyboard.badge.ellipsis") } }
         if let id = act.shortcut { return Run.start("/usr/bin/shortcuts", ["run", id]) }
+        if let path = act.app { return FileManager.default.fileExists(atPath: path) ? Run.open(path) : say("App introuvable", "questionmark.app") }
+        // Taper une touche ou ranger une fenêtre passe par l'Accessibilité.
+        let needs: Set<String> = ["spotlight", "gauche", "droite", "haut", "bas", "agrandir", "centrer", "pleinecran", "bureaugauche", "bureaudroite", "reduire", "fermer", "notifications", "controle", "toutecran", "zone", "copiezone", "textezone"]
+        if needs.contains(act.id) || act.group == .edit, !AXIsProcessTrusted() { return say("Accessibilité à autoriser", "hand.raised.fill") }
+        let tiles: [String: Tile] = ["gauche": .left, "droite": .right, "haut": .top, "bas": .bottom, "agrandir": .full, "centrer": .center]
+        if let tile = tiles[act.id] {
+            switch Windows.place(tile) { case nil: say("Aucune fenêtre", "macwindow"); case false?: say("Remise à sa place", "arrow.uturn.backward"); default: break }
+            return
+        }
+        let front = NSWorkspace.shared.frontmostApplication
         switch act.id {
+        // Fenêtres
         case "mission": Run.dock("expose.awake")
         case "fenetres": Run.dock("expose.front.awake")
         case "bureau": Run.dock("showdesktop.awake")
         case "apps": Run.open("/System/Applications/Apps.app")
-        case "spotlight": Run.spotlight()
-        case "capture": model.capture()
-        case "lecture": halo.show(act, name: model.track?.playing == true ? "Pause" : "Lecture", symbol: model.track?.playing == true ? "pause.fill" : "play.fill", in: zone); model.toggle()
+        case "spotlight": key(64, 49, .maskCommand)
+        case "precedente":
+            guard let app = Recents.shared.previous, let url = app.bundleURL else { return say("Aucune autre app") }
+            say(app.localizedName ?? act.name); Run.open(url.path)
+        case "pleinecran": if Windows.fullScreen() == nil { say("Pas de plein écran ici") }
+        case "bureaugauche": key(79, 123, .maskControl)
+        case "bureaudroite": key(81, 124, .maskControl)
+        case "reduire": if !Windows.minimize() { say("Aucune fenêtre", "macwindow") }
+        case "masquerapp": front?.hide()
+        case "masquerautres": for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular && app != front && !app.isHidden { app.hide() }
+        case "fermer": if !Windows.close() { say("Aucune fenêtre", "macwindow") }
+        case "quitter":
+            guard let front, front.bundleIdentifier != "com.apple.finder" else { return say("Le Finder reste ouvert") }
+            say("Quitter " + (front.localizedName ?? "l’app")); front.terminate()
+        // Son et musique
+        case "aimer":
+            guard let track = model.track else { return say("Rien en lecture", "music.note") }
+            Like.press(track.app) { answer in
+                switch answer {
+                case .liked: say("Dans tes favoris")
+                case .unliked: say("Retiré des favoris", "heart.slash.fill")
+                case .sent: break
+                case .refused: say("Accès à autoriser", "hand.raised.fill")
+                case .unknown: say("Pas de j’aime dans ce lecteur", "heart.slash.fill")
+                }
+            }
+        case "lecture": say(model.track?.playing == true ? "Pause" : "Lecture", model.track?.playing == true ? "pause.fill" : "play.fill"); model.toggle()
         case "suivant": model.next()
-        case "muet": sound.press(.mute, fine: false) { [halo] v in let off = v.muted || v.value < 0.001; halo.show(act, name: off ? "Son coupé" : "Son remis", symbol: off ? "speaker.slash.fill" : "speaker.wave.3.fill", in: zone) }
+        case "precedent": model.previous()
+        case "reculer", "avancer":
+            guard let track = model.track, track.controllable else { return say("Rien en lecture", "music.note") }
+            let to = max(0, track.position(at: Date().timeIntervalSince1970) + (act.id == "avancer" ? 10 : -10))
+            model.seek(track.duration > 0 ? min(track.duration - 1, to) : to)
+        case "lecteur": if model.track == nil { say("Rien en lecture", "music.note") } else { model.openPlayer() }
+        case "muet": sound.press(.mute, fine: false) { v in let off = v.muted || v.value < 0.001; say(off ? "Son coupé" : "Son remis", off ? "speaker.slash.fill" : "speaker.wave.3.fill") }
         case "micro": sound.muted { [weak self] muted in
-            guard let self, let muted else { return }
-            self.sound.setMuted(!muted) { [weak self] now in self?.model.muted = now; self?.halo.show(act, name: now == true ? "Micro coupé" : "Micro ouvert", symbol: now == true ? "mic.slash.fill" : "mic.fill", in: zone) }
+            guard let muted else { return say("Ce micro ne se coupe pas", "mic.fill") }
+            self?.sound.setMuted(!muted) { [weak self] now in self?.model.muted = now; say(now == true ? "Micro coupé" : "Micro ouvert", now == true ? "mic.slash.fill" : "mic.fill", now == true ? nil : RGB(0.50, 0.90, 0.72)) }
         }
+        case "sortie": sound.nextOutput { name in say(name ?? "Une seule sortie", name.map { Gadget.symbol($0, .audio) }) }
+        // Mac
         case "sombre":
             let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) != .darkAqua
-            halo.show(act, name: dark ? "Mode sombre" : "Mode clair", symbol: dark ? "moon.fill" : "sun.max.fill", in: zone); model.dark = dark; Spaces.setDark(dark)
-        case "note": model.writeNote()
-        case "concentration":
-            halo.show(act, name: model.focus == nil ? "Concentration" : "Concentration finie", in: zone)
-            if model.focus == nil { model.startFocus(model.lastFocus) } else { model.stopFocus() }
+            say(dark ? "Mode sombre" : "Mode clair", dark ? "moon.fill" : "sun.max.fill"); model.dark = dark; Spaces.setDark(dark)
+        case "nightshift": turned(Switches.nightShift(), "Night Shift allumé", "Night Shift éteint", ("sunset.fill", "sun.max.fill"))
+        case "truetone": turned(Switches.trueTone(), "True Tone allumé", "True Tone éteint")
+        case "veille": turned(Switches.stayAwake(), "L’écran reste allumé", "Veille normale", ("cup.and.saucer.fill", "moon.zzz.fill"))
+        case "economiseur": later { Run.open("/System/Library/CoreServices/ScreenSaverEngine.app") }
         // Le temps de voir l'effet.
         case "ecran": later { Run.start("/usr/bin/pmset", ["displaysleepnow"]) }
         case "verrouiller": later { Run.lock() }
+        case "suspendre": later { Run.start("/usr/bin/pmset", ["sleepnow"]) }
+        case "wifi": turned(Switches.wifi(), "Wi-Fi allumé", "Wi-Fi éteint", ("wifi", "wifi.slash"))
+        case "bluetooth": if !Switches.bluetoothAllowed { say("Bluetooth à autoriser", "hand.raised.fill") } else { turned(Switches.bluetooth(), "Bluetooth allumé", "Bluetooth éteint") }
+        case "notifications": if !Windows.pressExtra("com.apple.menuextra.clock") { say("Introuvable") }
+        case "controle": if !Windows.pressExtra("com.apple.menuextra.controlcenter") { say("Introuvable") }
+        case "reglages": Run.open("/System/Applications/System Settings.app")
+        // Captures et fichiers
+        case "capture": model.capture()
+        // Le temps que l'effet s'en aille de l'image.
+        case "toutecran": DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { key(28, 20, [.maskCommand, .maskShift]) }
+        case "zone": key(30, 21, [.maskCommand, .maskShift])
+        case "copiezone": key(31, 21, [.maskCommand, .maskControl, .maskShift])
+        case "textezone": if !Clip.text({ found in say(found ? "Texte copié" : "Aucun texte trouvé", found ? "checkmark.circle.fill" : "text.viewfinder") }) { say("Éteint dans Réglages › Clavier", "keyboard.badge.ellipsis") }
+        case "pipette": Clip.color { name, color in say("\(name) copiée", "circle.fill", color) }
+        case "airdrop": Run.open("/System/Library/CoreServices/Finder.app/Contents/Applications/AirDrop.app")
+        case "telechargements": if let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first { NSWorkspace.shared.open(folder) }
+        case "corbeille": NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash"))
+        // Édition
+        case "copier": Run.command("c")
+        case "coller": Run.command("v")
+        case "collerbrut": if Clip.plain() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { Run.command("v") } } else { say("Pas de texte à coller") }
+        case "annuler": Run.command("z")
+        case "retablir": Run.command("z", shift: true)
+        case "tout": Run.command("a")
+        case "chercher": Run.command("f")
+        case "emojis": Run.press(49, [.maskCommand, .maskControl])
+        case "actualiser": Run.command("r")
+        case "onglet": Run.command("t")
+        case "rouvrir": Run.command("t", shift: true)
+        case "ongletsuivant": Run.press(48, .maskControl)
+        case "ongletprecedent": Run.press(48, [.maskControl, .maskShift])
+        // Encoche
+        case "note": model.writeNote()
+        case "minuteur":
+            if let timer = model.countdown { say(timer.paused ? "Minuteur repris" : "Minuteur en pause", timer.paused ? "play.fill" : "pause.fill"); model.toggleTimer() }
+            else { say("Minuteur \(Countdown(minutes: model.lastMinutes, now: 0).label)"); model.startTimer(model.lastMinutes) }
+        case "chrono": say(model.stopwatch?.running == true ? "Chrono en pause" : model.stopwatch == nil ? "Chrono lancé" : "Chrono repris"); model.toggleStopwatch()
+        case "concentration":
+            say(model.focus == nil ? "Concentration" : "Concentration finie")
+            if model.focus == nil { model.startFocus(model.lastFocus) } else { model.stopFocus() }
+        case "ouvrir": peek(nil)
+        case "fichiers": peek(.files)
+        case "batteries": peek(.batteries)
+        case "memoire": peek(.memory)
+        case "claude": if model.claudes.opened > 0 { peek(.claude) } else { say("Aucun Claude ouvert") }
+        case "masquer": pinned = nil; model.hide()
         default: break
         }
+    }
+
+    /// Ouverte par un geste, alors que la souris est ailleurs : elle attend un peu qu'on vienne, puis se referme. Le même geste la referme aussi.
+    private var pinned: DispatchWorkItem?
+    private func peek(_ page: Page?) {
+        if pinned != nil, model.face == .open, page == nil || model.page == page { pinned?.cancel(); pinned = nil; return close() }
+        pinned?.cancel()
+        let end = DispatchWorkItem { [weak self] in guard let self else { return }; self.pinned = nil; if !self.zone.contains(self.pointer()) { self.close() } }
+        pinned = end
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6, execute: end)
+        wanted = page
+        brain.hovering = true; refresh()
+        if let page { model.show(page) }
+    }
+
+    // MARK: Micro coupé
+
+    let glow = Glow()
+    /// La lueur rouge suit le micro. Jamais sur un jeu ; sur une vidéo en plein écran, seulement si une app écoute le micro.
+    private func updateGlow() {
+        guard forced == nil, !rehearsing else { return }
+        guard model.muted == true, Glow.on else { return glow.set(false) }
+        guard brain.covered else { return glow.set(true) }
+        guard !Screen.gaming() else { return glow.set(false) }
+        sound.micUsed { [weak self] used in guard let self, self.brain.covered else { return }; self.glow.set(used && self.model.muted == true && Glow.on) }
     }
     private var links: Set<AnyCancellable> = []
 
@@ -651,7 +782,9 @@ final class Island {
         add("Claude actifs quand rien d’autre ne s’affiche", Claudes.idle) { [model] in Claudes.idle.toggle(); model.claudes.look() }
         add("Son et luminosité dans l’encoche", Levels.on) { Levels.on.toggle() }
         add("Raccourcis du trackpad", Pad.on) { [weak self] in Pad.on.toggle(); self?.listenGestures() }
+        add("Lueur rouge quand le micro est coupé", Glow.on) { [weak self] in Glow.on.toggle(); self?.updateGlow() }
         add("Alertes de performance", Vitals.on) { Vitals.on.toggle() }
+        if Switches.awake { add("Garder l’écran allumé", true) { Switches.stayAwake() } }
         menu.addItem(.separator())
         add("Fond d’écran autour de l’encoche en plein écran", strip.enabled) { [strip] in strip.enabled.toggle() }
         let login = SMAppService.mainApp

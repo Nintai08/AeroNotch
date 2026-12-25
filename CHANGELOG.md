@@ -1,6 +1,44 @@
 # Historique
 
-Les versions suivent la forme `majeure.mineure.correctif`. Le code des versions 0.6.1, 0.7.4, 0.8.0 et 0.8.1 est disponible par étiquette Git ; les étapes intermédiaires n'ont pas été conservées.
+Les versions suivent la forme `majeure.mineure.correctif`. Le code des versions 0.6.1, 0.7.4, 0.8.0, 0.8.1, 0.9.0, 0.9.1 et 0.9.3 est disponible par étiquette Git ; les étapes intermédiaires n'ont pas été conservées.
+
+## 0.9.3 — 24 décembre 2026
+
+### Ajouté
+- Page Claude : un bouton arrête ce qu'un Claude est en train de faire, comme la touche Échap. Sa fenêtre et sa conversation restent ouvertes.
+
+### Modifié
+- L'encoche au repos et le bouton Claude ne comptent que les Claude au travail, plus les fenêtres ouvertes.
+
+### Corrigé
+- Un Claude au repos avec une commande derrière lui n'est plus affiché comme s'il travaillait.
+
+## 0.9.2 — 24 décembre 2026
+
+### Ajouté
+- Action « J'aime ce morceau », pour Spotify et Musique.
+
+### Modifié
+- Une carte montre l'action de l'endroit choisi, avec un bouton **Enlever**. Un clic sur l'action cochée l'enlève aussi.
+
+### Corrigé
+- Une action déjà choisie n'empêche plus de regarder les autres familles.
+
+## 0.9.1 — 24 décembre 2026
+
+### Modifié
+- La page des raccourcis est plus grande et plus aérée. Les onglets restent à leur place quand l'encoche s'élargit.
+
+## 0.9.0 — 24 décembre 2026
+
+### Ajouté
+- Micro coupé : une lueur rouge, fine et douce, reste tout en bas de l'écran. Elle s'éteint au clic droit sur l'encoche.
+- 74 actions pour les raccourcis du trackpad, rangées par familles, et n'importe quelle app installée : ranger les fenêtres, piloter la musique, Night Shift, Wi-Fi, captures, texte ou couleur pris à l'écran, copier-coller, onglets, pages de l'encoche.
+- Deux gestes de plus : trois touches dans un coin, deux touches contre un bord.
+- Deux réglages de plus en glissant : avancer dans le morceau, niveau du micro.
+
+### Corrigé
+- Un clic sur une session Claude mène enfin à son onglet de Terminal. L'app perdait sa trace en route et ne faisait rien.
 
 ## 0.8.1 — 24 décembre 2026
 

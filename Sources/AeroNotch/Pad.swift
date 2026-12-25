@@ -25,13 +25,13 @@ final class Pad: @unchecked Sendable {
     private static let frame: Frame = { device, touches, count, time, _ in Pad.shared.read(device, touches, Int(count), time); return 0 }
 
     private let lock = NSLock()
-    private var machines: [UnsafeRawPointer: Gestures] = [:], live: Set<Zone> = [], watched = false
+    private var machines: [UnsafeRawPointer: Gestures] = [:], live: Set<Place> = [], watched = false
     private var devices: [AnyObject] = []
 
     /// Les endroits qui ont une action. Vide : le trackpad n'est même pas écouté.
-    func listen(_ zones: Set<Zone>) {
-        lock.withLock { live = zones; for key in machines.keys { machines[key]?.live = zones } }
-        if zones.isEmpty, !watched { stop() } else if devices.isEmpty { start() }
+    func listen(_ places: Set<Place>) {
+        lock.withLock { live = places; for key in machines.keys { machines[key]?.live = places } }
+        if places.isEmpty, !watched { stop() } else if devices.isEmpty { start() }
     }
     func watch(_ on: Bool) { lock.withLock { watched = on }; if on, devices.isEmpty { start() } else if !on, live.isEmpty { stop() } }
 
@@ -75,16 +75,28 @@ final class Pad: @unchecked Sendable {
                 fingers.append(Finger(id: t.load(fromByteOffset: 16, as: Int32.self), x: Double(t.load(fromByteOffset: 32, as: Float.self)), y: Double(t.load(fromByteOffset: 36, as: Float.self)), width: Double(t.load(fromByteOffset: 60, as: Float.self))))
             }
         }
-        let (events, show) = lock.withLock { (machines[device]?.frame(fingers, now: time) ?? [], watched) }
+        let (events, show, wait) = lock.withLock { () -> ([Gestures.Event], Bool, Int?) in
+            let before = machines[device]?.waiting, out = machines[device]?.frame(fingers, now: time) ?? [], after = machines[device]?.waiting
+            return (out, watched, after == before ? nil : after)
+        }
+        // Deux touches, et peut-être une troisième : on laisse passer le délai avant d'agir.
+        if let wait {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Gestures.between + 0.02) {
+                let events = self.lock.withLock { self.machines[device]?.expire(wait) ?? [] }
+                if !events.isEmpty, !Self.typing(within: 0.4 + Gestures.between) { self.tell(events) }
+            }
+        }
         if show { let point = fingers.first.map { CGPoint(x: $0.x, y: $0.y) }; DispatchQueue.main.async { MainActor.assumeIsolated { self.onFinger(point) } } }
         guard !events.isEmpty else { return }
         // En pleine frappe, la main frôle le trackpad.
-        if events.contains(where: { switch $0 { case .tap, .begin: true; default: false } }), CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < 0.4 {
+        if events.contains(where: { switch $0 { case .tap, .triple, .begin: true; default: false } }), Self.typing(within: 0.4) {
             _ = lock.withLock { machines[device]?.cancel() }
             return
         }
         tell(events)
     }
+    /// Quand une touche a été pressée, jamais laquelle.
+    private static func typing(within time: Double) -> Bool { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < time }
     private func tell(_ events: [Gestures.Event]) {
         guard !events.isEmpty else { return }
         DispatchQueue.main.async { MainActor.assumeIsolated { events.forEach(self.onEvent) } }

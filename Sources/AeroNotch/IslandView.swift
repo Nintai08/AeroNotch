@@ -4,7 +4,7 @@ import NotchCore
 struct IslandView: View {
     @ObservedObject var model: IslandModel
     @Environment(\.accessibilityReduceMotion) private var still
-    static let canvas = CGSize(width: 480, height: 330)
+    static let canvas = CGSize(width: Metrics.canvas.width, height: Metrics.canvas.height)
     /// Le verre dépasse au-dessus de l'écran : son bord du haut ne se voit pas, il semble sortir de l'encoche.
     private static let lift: CGFloat = 40
 
@@ -72,7 +72,7 @@ struct IslandView: View {
         return Color(RGB(h: v.h, s: v.s * 0.88, b: min(1, v.b * amount)))
     }
     /// Le minuteur et Claude ont leur couleur ; le reste suit la pochette.
-    private var pageRGB: RGB? { face == .level ? (model.level?.kind == .brightness ? RGB(0.30, 0.22, 0.07) : model.level?.kind == .keyboard ? RGB(0.06, 0.20, 0.27) : RGB(0.12, 0.12, 0.14)) : face == .claude ? Page.claude.glow : face == .open ? model.page.glow : nil }
+    private var pageRGB: RGB? { face == .level ? (model.level?.kind == .brightness ? RGB(0.30, 0.22, 0.07) : model.level?.kind == .keyboard ? RGB(0.06, 0.20, 0.27) : model.level?.kind == .track ? RGB(0.27, 0.09, 0.16) : model.level?.kind == .mic ? RGB(0.06, 0.24, 0.17) : RGB(0.12, 0.12, 0.14)) : face == .claude ? Page.claude.glow : face == .open ? model.page.glow : nil }
     private var dense: Bool { face == .announce || face == .level || face == .notice || face == .message }
 
     // MARK: Le contenu
@@ -104,7 +104,8 @@ struct IslandView: View {
                     if let activity = model.activity, model.page != activity.page, model.page != .tools, model.claudeCount == 0 { remaining(activity).padding(.trailing, 6).onTapGesture { model.show(activity.page) } }
                     Corner(model: model, claudes: model.claudes)
                 }
-                .padding(.horizontal, 13).frame(height: m.bar).transition(.opacity)
+                // Toujours à la même place, même quand la page est plus large : un onglet cliqué ne laisse jamais la souris dehors.
+                .padding(.horizontal, 13).frame(width: Metrics.openWidth, height: m.bar).transition(.opacity)
                 Group {
                     switch model.page {
                     case .music: player

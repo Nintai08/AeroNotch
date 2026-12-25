@@ -1,6 +1,6 @@
 import AppKit
 // Le fond des captures de la documentation.
-//   decor zone <haut|droite|coin> <largeur> <hauteur>  → écrit « x,y,largeur,hauteur » pour screencapture
+//   decor zone <haut|droite|bas|coin> <largeur> <hauteur>  → écrit « x,y,largeur,hauteur » pour screencapture
 //   decor pose <x,y,largeur,hauteur>                   → pose le fond à cet endroit, 30 secondes au plus
 //   decor logo <app> <fichier.png>                     → le logo tel que macOS le montre
 let args = CommandLine.arguments, app = NSApplication.shared
@@ -31,6 +31,7 @@ case "zone":
     let w = Double(args[3])!, h = Double(args[4])!
     switch args[2] {
     case "droite": print("\(Int(screen.width - w)),\(Int(screen.height / 2 - h / 2)),\(Int(w)),\(Int(h))")
+    case "bas": print("\(Int(screen.width / 2 - w / 2)),\(Int(screen.height - h)),\(Int(w)),\(Int(h))")
     case "coin": print("0,0,\(Int(w)),\(Int(h))")
     default: print("\(Int(screen.width / 2 - w / 2)),0,\(Int(w)),\(Int(h))")
     }

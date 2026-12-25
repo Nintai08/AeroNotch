@@ -15,7 +15,7 @@ final class Claudes: ObservableObject {
         let heavy: String?
     }
     @Published private(set) var windows: [Window] = []
-    /// Ceux qui travaillent ou attendent une réponse. Suivi même panneau fermé : quelques petits fichiers à relire, sans rien mesurer.
+    /// Ceux qui travaillent, et eux seuls. Suivi même panneau fermé : quelques petits fichiers à relire, sans rien mesurer.
     @Published private(set) var active: [ClaudeSession] = []
     /// Tous ceux qui sont ouverts.
     @Published private(set) var opened = 0
@@ -31,7 +31,7 @@ final class Claudes: ObservableObject {
     }
     /// Des Claude inventés, pour les photos : les vrais ne sont plus lus.
     private var staged = false
-    func pretend(_ list: [Window]) { staged = true; windows = list; active = list.map(\.session).filter { $0.state != .idle }; opened = list.count }
+    func pretend(_ list: [Window]) { staged = true; windows = list; active = list.map(\.session).filter { $0.state == .working }; opened = list.count }
     func look() {
         guard !glancing, !staged else { return }
         glancing = true
@@ -40,7 +40,7 @@ final class Claudes: ObservableObject {
             DispatchQueue.main.async { MainActor.assumeIsolated {
                 guard let self, !self.staged else { return }
                 self.glancing = false
-                let busy = Self.idle ? all.filter { $0.state != .idle } : []
+                let busy = Self.idle ? all.filter { $0.state == .working } : []
                 if busy != self.active { self.active = busy }
                 if all.count != self.opened { self.opened = all.count }
             } }
@@ -84,6 +84,7 @@ final class Claudes: ObservableObject {
                     return one
                 }
                 if new != self.windows { self.windows = new }
+                for (pid, _) in self.stops where new.first(where: { $0.id == pid })?.session.state != .working { self.stops[pid] = nil }
             } }
         }
     }
@@ -144,15 +145,32 @@ final class Claudes: ObservableObject {
         return status == 0 ? info : nil
     }
 
+    /// Le programme qui a lancé celui-ci. Entre un Claude et Terminal il y a « login », qui appartient au système :
+    /// macOS refuse sa fiche complète, mais donne la courte.
+    nonisolated static func parent(_ pid: pid_t) -> pid_t? {
+        var info = proc_bsdshortinfo()
+        let size = Int32(MemoryLayout<proc_bsdshortinfo>.size)
+        return proc_pidinfo(pid, PROC_PIDT_SHORTBSDINFO, 0, &info, size) == size ? pid_t(info.pbsi_ppid) : nil
+    }
+    /// L'app dont ce Claude occupe une fenêtre : Terminal, ou un autre.
+    nonisolated static func owner(_ start: pid_t) -> NSRunningApplication? {
+        var pid = start
+        for _ in 0..<12 {
+            guard let up = parent(pid), up > 1 else { return nil }
+            pid = up
+            if let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy == .regular { return app }
+        }
+        return nil
+    }
+    /// L'encoche se referme : on est parti dans le terminal.
+    var onShow: () -> Void = {}
+
     /// Met la fenêtre de ce Claude devant. macOS demande une fois l'autorisation de piloter Terminal.
     func show(_ window: Window) {
-        var pid = window.id, owner: NSRunningApplication?
-        for _ in 0..<12 {
-            guard let info = Self.bsd(pid), info.pbi_ppid > 1 else { break }
-            pid = pid_t(info.pbi_ppid)
-            if let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy == .regular { owner = app; break }
-        }
-        guard owner?.bundleIdentifier == "com.apple.Terminal" else { owner?.activate(); return }
+        guard let owner = Self.owner(window.id) else { return }
+        onShow()
+        func front() { if let url = owner.bundleURL { NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) } else { owner.activate() } }
+        guard owner.bundleIdentifier == "com.apple.Terminal" else { return front() }
         let script = """
         on run argv
         with timeout of 60 seconds
@@ -161,6 +179,7 @@ final class Claudes: ObservableObject {
                 try
                     repeat with t in tabs of w
                         if tty of t is item 1 of argv then
+                            if miniaturized of w then set miniaturized of w to false
                             set selected of t to true
                             set index of w to 1
                             activate
@@ -179,7 +198,86 @@ final class Claudes: ObservableObject {
         process.arguments = ["-e", script, "/dev/" + window.tty]
         process.standardOutput = FileHandle.nullDevice; process.standardError = FileHandle.nullDevice
         // Refusé : on montre au moins Terminal.
-        process.terminationHandler = { ended in if ended.terminationStatus != 0 { DispatchQueue.main.async { owner?.activate() } } }
+        process.terminationHandler = { ended in if ended.terminationStatus != 0 { DispatchQueue.main.async { front() } } }
         try? process.run()
+    }
+
+    // MARK: Arrêter
+
+    enum Stop { case asked, refused, deaf, elsewhere
+        var text: String {
+            switch self {
+            case .asked: "s’arrête…"
+            case .refused: "autorise Aero Notch à piloter Terminal"
+            case .deaf: "n’a pas répondu"
+            case .elsewhere: "à arrêter dans sa fenêtre"
+            }
+        }
+    }
+    /// Ceux qu'on vient d'arrêter, et où ça en est.
+    @Published private(set) var stops: [pid_t: Stop] = [:]
+
+    /// Interrompt ce que fait ce Claude, comme la touche Échap. Sa fenêtre et sa conversation restent ouvertes.
+    /// Un signal le fermerait : on écrit donc la touche dans son onglet, sans le passer devant.
+    func stop(_ window: Window) {
+        guard stops[window.id] != .asked else { return }
+        guard Self.owner(window.id)?.bundleIdentifier == "com.apple.Terminal" else { return settle(window.id, .elsewhere) }
+        stops[window.id] = .asked
+        // Échap sous sa forme longue, sans ambiguïté. Terminal ajoute toujours un retour : l'Échap qui le précède en fait
+        // un simple saut de ligne, sinon il enverrait le brouillon en cours.
+        let script = """
+        on run argv
+        with timeout of 60 seconds
+        tell application id "com.apple.Terminal"
+            repeat with w in windows
+                try
+                    repeat with t in tabs of w
+                        if tty of t is item 1 of argv then
+                            do script ((character id 27) & "[27u" & (character id 27)) in t
+                            return "fait"
+                        end if
+                    end repeat
+                end try
+            end repeat
+        end tell
+        end timeout
+        return "absent"
+        end run
+        """
+        let id = window.id, tty = window.tty
+        queue.async { [weak self] in
+            // Il vient peut-être de finir : la touche n'aurait plus rien à interrompre.
+            let busy = Self.alive().contains { $0.0.pid == id && $0.0.state == .working && $0.1 == tty }
+            DispatchQueue.main.async { MainActor.assumeIsolated {
+                guard let self else { return }
+                guard busy else { self.stops[id] = nil; return self.measure() }
+                let process = Process(), output = Pipe()
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript"); process.arguments = ["-e", script, "/dev/" + tty]
+                process.standardOutput = output; process.standardError = FileHandle.nullDevice
+                process.terminationHandler = { [weak self] ended in
+                    let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self), fine = ended.terminationStatus == 0 && text.contains("fait")
+                    DispatchQueue.main.async { MainActor.assumeIsolated {
+                        guard let self else { return }
+                        guard fine else { return self.settle(id, .refused) }
+                        self.look()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.check(id) }
+                    } }
+                }
+                do { try process.run() } catch { self.settle(id, .refused) }
+            } }
+        }
+    }
+    /// A-t-il vraiment cessé de travailler ?
+    private func check(_ id: pid_t) {
+        guard stops[id] == .asked else { return }
+        queue.async { [weak self] in
+            let still = Self.alive().contains { $0.0.pid == id && $0.0.state == .working }
+            DispatchQueue.main.async { MainActor.assumeIsolated { if still { self?.settle(id, .deaf) } else { self?.stops[id] = nil } } }
+        }
+    }
+    /// Un mot sur ce qui a raté, puis la ligne redevient normale.
+    private func settle(_ id: pid_t, _ stop: Stop) {
+        stops[id] = stop
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in if self?.stops[id] == stop { self?.stops[id] = nil } }
     }
 }

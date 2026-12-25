@@ -1,4 +1,5 @@
 import AppKit
+import CoreBluetooth
 import NotchCore
 
 // Essais : AeroNotch --show open|announce|compact|note|chargeur|casque|disque|ecran|batterie   garde un visage affiché.
@@ -49,11 +50,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if let i = args.firstIndex(of: "--gestes"), args.count > i + 1, let time = Double(args[i + 1]) {
             var count: [String: Int] = [:]
-            Pad.shared.onEvent = { event in switch event { case .tap(let z): count["touche \(z.rawValue)", default: 0] += 1; case .begin(let z, _): count["glissé \(z.rawValue)", default: 0] += 1; default: break } }
-            Pad.shared.listen(Set(Zone.allCases))
+            Pad.shared.onEvent = { event in switch event { case .tap(let z): count["2 touches \(z.rawValue)", default: 0] += 1; case .triple(let z): count["3 touches \(z.rawValue)", default: 0] += 1; case .begin(let z, _): count["glissé \(z.rawValue)", default: 0] += 1; default: break } }
+            Pad.shared.listen(Set(Place.all))
             DispatchQueue.main.asyncAfter(deadline: .now() + time) { print(count.isEmpty ? "aucun geste" : count.map { "\($0) × \($1)" }.sorted().joined(separator: "\n")); exit(0) }
             return
         }
+        // AeroNotch --actes : ce que les raccourcis proposent, les dessins qui manqueraient, et ce que ce Mac sait faire. Ne lance rien.
+        if args.contains("--actes") {
+            for group in Act.Group.allCases { print("\(group.name) : \(Act.list(group).count)") }
+            let missing = (Act.everything + Act.sliders).filter { NSImage(systemSymbolName: $0.symbol, accessibilityDescription: nil) == nil }.map { "\($0.id) (\($0.symbol))" } + Act.Group.allCases.map(\.symbol).filter { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil }
+            print("dessins manquants : \(missing.isEmpty ? "aucun" : missing.joined(separator: ", "))")
+            print("apps : \(PadModel.installed().count), sorties du son : \(Sound.outputs().map(\.name).joined(separator: ", ")), niveau du micro : \(Sound.gain().map { "\($0)" } ?? "non réglable")")
+            print("Night Shift \(Switches.nightShiftOn.map { "\($0)" } ?? "absent"), True Tone \(Switches.trueToneOn.map { "\($0)" } ?? "absent"), Bluetooth autorisé \(CBCentralManager.authorization == .allowedAlways)")
+            print("lettres : \(["a", "c", "f", "r", "t", "v", "z"].map { "\($0)=\(Letters.code($0) ?? -1)" }.joined(separator: " "))")
+            let pad = PadModel()
+            print("réglés : " + Place.all.filter { pad.act($0) != .none }.map { "\($0.key)=\(pad.act($0).name)" }.joined(separator: ", "))
+            print("Accessibilité \(AXIsProcessTrusted())")
+            for (session, tty) in Claudes.alive() { print("Claude \(session.pid) sur \(tty) → \(Claudes.owner(session.pid)?.localizedName ?? "INTROUVABLE")") }
+            exit(0)
+        }
+        // AeroNotch --aimer-a-vide : l'aller-retour vers Spotify, sans toucher aux favoris.
+        if args.contains("--aimer-a-vide") {
+            let app = NSApplication.shared, start = Date()
+            print("devant : \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "?")")
+            Like.spotify(press: false) { answer in
+                print("\(answer) en \(String(format: "%.2f", Date().timeIntervalSince(start))) s")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { print("devant : \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "?"), fenêtres rangées : \(NSRunningApplication.runningApplications(withBundleIdentifier: "com.spotify.client").first.map { Windows.minimized($0.processIdentifier).count } ?? 0)"); exit(0) }
+            }
+            app.setActivationPolicy(.accessory); app.run()
+        }
+        // AeroNotch --interrompre PID : comme le bouton de la page Claude, puis dit s'il s'est arrêté.
+        if let pid = value("--interrompre").flatMap(Int32.init) {
+            let app = NSApplication.shared, claudes = Claudes()
+            guard let (session, tty) = Claudes.alive().first(where: { $0.0.pid == pid }) else { print("aucun Claude de ce numéro"); exit(1) }
+            print("avant : \(session.state)")
+            claudes.stop(Claudes.Window(session: session, memory: 0, tty: tty, heavy: nil))
+            for wait in [1.0, 3, 7] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { print("\(wait) s : \(Claudes.alive().first { $0.0.pid == pid }.map { "\($0.0.state)" } ?? "fermé"), \(claudes.stops[pid].map { "\($0)" } ?? "-")"); if wait == 7 { exit(0) } } }
+            app.setActivationPolicy(.accessory); app.run()
+        }
+        // AeroNotch --ranger PID : range la fenêtre de ce programme dans chaque place, puis la remet.
+        if let pid = value("--ranger").flatMap(Int32.init) {
+            guard let window = Windows.window(of: pid) else { print("pas de fenêtre"); exit(1) }
+            print("départ \(Windows.frame(window) ?? .zero)")
+            for tile in Tile.allCases { let one = Windows.place(tile, window), there = Windows.frame(window) ?? .zero, two = Windows.place(tile, window); print("\(tile) \(one.map { "\($0)" } ?? "nil") \(there) puis \(two.map { "\($0)" } ?? "nil") \(Windows.frame(window) ?? .zero)") }
+            exit(0)
+        }
+        // AeroNotch --lueur : la lueur du micro coupé, sans toucher au micro.
         // AeroNotch --sante : les mesures du moment, et les apps les plus gourmandes. N'alerte pas.
         if args.contains("--sante") {
             let h = Vitals.read(), loads = Vitals.loads(during: 2)
@@ -94,7 +136,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             island.demo(stopwatch: value("--chrono").flatMap(Double.init), laps: args.contains("--tours"), focus: value("--concentration").flatMap(Double.init), held: ["WhatsApp", "Discord", "WhatsApp"],
                         cells: args.contains("--appareils-faux") ? [Cell(name: "MacBook", symbol: "laptopcomputer", level: 64, charging: true), Cell(name: "AirPods Pro", symbol: "airpods.pro", level: 71, parts: [.init(name: "G", level: 71), .init(name: "D", level: 88)]), Cell(name: "Logi M650", symbol: "computermouse.fill", level: 45), Cell(name: "Clavier", symbol: "keyboard.fill", level: 12)] : nil)
             island.model.pad.saving = false
-            if let zone = value("--endroit").flatMap(Zone.init(rawValue:)) { island.model.pad.zone = zone }
+            // --endroit topLeft, ou topLeft.thrice, bottom.twice
+            if let text = value("--endroit") { if let place = Place(key: text) { island.model.pad.look(at: place) } else if let zone = Zone(rawValue: text) { island.model.pad.look(at: zone) } }
+            // --famille sound : comme un clic sur cette famille, une fois la page ouverte.
+            if let group = value("--famille").flatMap(Act.Group.init(rawValue:)) { DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [island] in island.model.pad.group = group } }
+            if args.contains("--actes-depart") { island.model.pad.reset() }
             island.demo(page: Page(rawValue: value("--page") ?? "") ?? .music, files: files, minutes: value("--minuteur").flatMap(Double.init))
         }
         island.start()
@@ -113,10 +159,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // --halo <endroit> [--a 0.6] : l'effet d'un geste, figé. --gestes <secondes> : dit ce que le vrai trackpad ferait, sans rien faire.
         if let zone = value("--halo").flatMap(Zone.init(rawValue:)) {
             island.halo.frozen = true
-            let act = value("--act").map(Act.find) ?? island.model.pad.act(zone), at = value("--a").flatMap(Double.init) ?? 0.6
-            if zone.isCorner { island.halo.show(act, in: zone) }
-            else { island.halo.show(Level(kind: act.kind ?? .volume, value: at, symbol: act.symbol), at: 0.2 + at * 0.6, in: zone) }
+            let act = value("--act").map { $0.hasPrefix("app:") ? Act(id: $0, name: ($0 as NSString).lastPathComponent.replacingOccurrences(of: ".app", with: "")) : Act.find($0) } ?? island.model.pad.act(Place(zone, zone.isCorner ? .twice : .slide)), at = value("--a").flatMap(Double.init) ?? 0.6
+            if zone.isCorner || act.kind == nil { island.halo.show(act, in: zone) }
+            else { island.halo.show(Level(kind: act.kind ?? .volume, value: at, symbol: act.symbol, length: 214), at: 0.2 + at * 0.6, in: zone) }
         }
+        if args.contains("--lueur") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [island] in island.glow.set(true) }; if let time = value("--lueur").flatMap(Double.init) { DispatchQueue.main.asyncAfter(deadline: .now() + time) { [island] in island.glow.set(false) } } }
         if args.contains("--parcours") { island.rehearse(from: value("--parcours").flatMap(Double.init) ?? 0) }
     }
     func applicationWillTerminate(_ notification: Notification) { island.stop() }

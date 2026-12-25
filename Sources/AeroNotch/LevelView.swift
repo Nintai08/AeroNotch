@@ -6,6 +6,8 @@ extension Level {
         switch kind {
         case .brightness: RGB(1, 0.86, 0.46)
         case .keyboard: RGB(0.60, 0.88, 1)
+        case .track: RGB(1, 0.50, 0.66)
+        case .mic: RGB(0.50, 0.90, 0.72)
         case .volume: ears && value >= Ears.loud - 0.001 ? RGB(1, 0.62, 0.26) : RGB(1, 1, 1)
         }
     }
@@ -15,7 +17,7 @@ struct LevelIcon: View {
     let level: Level
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
-        let light = level.kind != .volume
+        let light = level.kind == .brightness || level.kind == .keyboard
         Image(systemName: level.symbol, variableValue: light || level.symbol != "speaker.wave.3.fill" ? 1 : level.value)
             .font(.system(size: 14, weight: .semibold)).foregroundStyle(level.color)
             // Le soleil grandit et tourne avec la lumière.
@@ -55,14 +57,14 @@ struct LevelView: View {
                         .gesture(DragGesture(minimumDistance: 0).onChanged { slide(min(1, max(0, $0.location.x / space.size.width))) }.onEnded { _ in slide(nil) })
                 }
             }
-            Text("\(Int((level.value * 100).rounded()))").font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit()).foregroundStyle(.white.opacity(level.muted ? 0.5 : 0.95))
-                .contentTransition(.numericText(value: level.value)).frame(width: 27, alignment: .trailing)
+            Text(level.text).font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit()).foregroundStyle(.white.opacity(level.muted ? 0.5 : 0.95))
+                .contentTransition(.numericText(value: level.value)).lineLimit(1).fixedSize().frame(width: level.kind == .track ? 42 : 27, alignment: .trailing)
         }
         // Sous le doigt, la barre suit sans traîner.
         .animation(still ? nil : sliding ? .linear(duration: 0.05) : .spring(duration: 0.26, bounce: 0.12), value: level)
         .animation(still ? nil : .spring(duration: 0.28, bounce: 0.3), value: sliding).animation(.easeOut(duration: 0.14), value: over)
         .padding(.leading, 15).padding(.trailing, 18)
-        .accessibilityElement(children: .ignore).accessibilityLabel("\(level.kind == .brightness ? "Luminosité" : level.kind == .keyboard ? "Lumière du clavier" : level.muted ? "Son coupé" : "Volume") \(Int((level.value * 100).rounded())) %")
+        .accessibilityElement(children: .ignore).accessibilityLabel(level.name + " " + level.text + (level.kind == .track ? "" : " %"))
         .accessibilityAdjustableAction { way in slide(min(1, max(0, level.value + (way == .increment ? 0.0625 : -0.0625)))); slide(nil) }
     }
 }
