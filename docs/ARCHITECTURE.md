@@ -133,8 +133,8 @@ Règles suivies pour les essais : jamais de souris simulée sur l'écran, jamais
 
 ## Publier une version
 
-1. Changer `VERSION` dans `build.sh` et compléter `CHANGELOG.md`.
+1. Changer `VERSION` dans `build.sh`, compléter `CHANGELOG.md` et mettre à jour le numéro affiché en haut du `README.md`.
 2. `./build.sh --install`, puis essayer l'app installée.
-3. `Tools/captures.sh` si l'apparence a changé.
+3. `Tools/captures.sh` si l'apparence a changé, `Tools/trailer/verre/vitrine.sh` si le film a changé.
 4. `./build.sh --dmg`, puis ouvrir l'installeur pour le regarder.
 5. Créer l'étiquette `vX.Y.Z` et la Release GitHub avec `build/Aero-Notch.dmg`. Garder ce nom de fichier : le bouton « Télécharger » du README pointe toujours vers le dernier.
